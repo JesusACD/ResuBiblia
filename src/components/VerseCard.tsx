@@ -251,6 +251,14 @@ export function VerseCard({
     speech.status !== 'idle' && speech.activeSource === 'analysis';
   const isLoadingAnalysisAudio =
     speech.status === 'loading' && speech.activeSource === 'analysis';
+  const isSpeakingChapter =
+    speech.status !== 'idle' && speech.activeSource === 'chapter';
+  const isLoadingChapterAudio =
+    speech.status === 'loading' && speech.activeSource === 'chapter';
+  const playingChapterVerseNumber =
+    isSpeakingChapter && typeof speech.activeQueueItemId === 'number'
+      ? speech.activeQueueItemId
+      : null;
 
   const comparisonGroups = React.useMemo(
     () => getOrderedComparisonGroups(language, verse.translationId),
@@ -421,7 +429,7 @@ export function VerseCard({
     t.chapterLoadError,
   ]);
 
-  // Smoothly scroll highlighted verse into view inside chapter panel
+  // Smoothly scroll highlighted or actively spoken verse into view inside chapter panel
   React.useEffect(() => {
     if (showChapter && chapterData && activeChapterVerseRef.current) {
       activeChapterVerseRef.current.scrollIntoView({
@@ -429,7 +437,34 @@ export function VerseCard({
         behavior: 'smooth',
       });
     }
-  }, [showChapter, chapterData, verse.verse]);
+  }, [showChapter, chapterData, verse.verse, playingChapterVerseNumber]);
+
+  const startChapterPlayback = React.useCallback(
+    (startIndex: number) => {
+      if (!chapterData || chapterData.verses.length === 0) return;
+      const items = chapterData.verses.map((entry, idx) => ({
+        id: entry.number,
+        text:
+          idx === 0
+            ? `${displayBookName} ${verse.chapter}. ${entry.text}`
+            : entry.text,
+      }));
+      speech.speakQueue(items, language, 'chapter', startIndex);
+    },
+    [chapterData, displayBookName, language, speech, verse.chapter]
+  );
+
+  const handleListenChapter = () => {
+    if (isLoadingChapterAudio) {
+      speech.stop();
+      return;
+    }
+    if (isSpeakingChapter) {
+      speech.togglePause();
+      return;
+    }
+    startChapterPlayback(0);
+  };
 
   const handleListenPassage = () => {
     if (isLoadingPassageAudio) {
@@ -937,13 +972,75 @@ export function VerseCard({
       {/* Panel desplegable: Lector de capítulo completo */}
       {showChapter && (
         <div className="border-b border-slate-200/80 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-900/50 p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-              {displayBookName} {verse.chapter}
-            </h3>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              {t.chapterClickHint}
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                {displayBookName} {verse.chapter}
+              </h3>
+              {playingChapterVerseNumber !== null && chapterData && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">
+                  <Volume2 className="w-3 h-3 animate-pulse" aria-hidden="true" />
+                  <span>
+                    {t.readingVerseLabel} {playingChapterVerseNumber} / {chapterData.totalVerses}
+                  </span>
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {speech.isSupported && chapterData && !chapterLoading && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleListenChapter}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                      isSpeakingChapter
+                        ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
+                        : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-300'
+                    }`}
+                  >
+                    {isLoadingChapterAudio ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        <span>{t.loadingAudio}</span>
+                      </>
+                    ) : isSpeakingChapter ? (
+                      speech.status === 'paused' ? (
+                        <>
+                          <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                          <span>{t.resumeAudio}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Pause className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                          <span>{t.pauseAudio}</span>
+                        </>
+                      )
+                    ) : (
+                      <>
+                        <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{t.listenChapter}</span>
+                      </>
+                    )}
+                  </button>
+
+                  {isSpeakingChapter && !isLoadingChapterAudio && (
+                    <button
+                      type="button"
+                      onClick={speech.stop}
+                      aria-label={t.stopAudio}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 transition-colors"
+                    >
+                      <Square className="w-3 h-3 fill-current" aria-hidden="true" />
+                      <span>{t.stopAudio}</span>
+                    </button>
+                  )}
+                </>
+              )}
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                {t.chapterClickHint}
+              </span>
+            </div>
           </div>
 
           {chapterLoading ? (
@@ -957,25 +1054,43 @@ export function VerseCard({
             </p>
           ) : chapterData ? (
             <div className="max-h-80 overflow-y-auto pe-2 space-y-1.5">
-              {chapterData.verses.map((entry) => {
+              {chapterData.verses.map((entry, idx) => {
+                const isCurrentlySpoken = playingChapterVerseNumber === entry.number;
                 const isHighlighted =
                   entry.number >= verse.verse && entry.number <= lastVerseInSelection;
-                const isFirstHighlighted = entry.number === verse.verse;
+                const shouldScrollTarget =
+                  playingChapterVerseNumber !== null
+                    ? isCurrentlySpoken
+                    : entry.number === verse.verse;
 
                 return (
                   <button
                     key={entry.number}
-                    ref={isFirstHighlighted ? activeChapterVerseRef : undefined}
+                    ref={shouldScrollTarget ? activeChapterVerseRef : undefined}
                     type="button"
-                    onClick={() => onNavigateVerse?.(entry.number)}
+                    onClick={() => {
+                      if (isSpeakingChapter) {
+                        startChapterPlayback(idx);
+                      } else {
+                        onNavigateVerse?.(entry.number);
+                      }
+                    }}
                     className={`w-full text-start px-3 py-2 rounded-lg leading-relaxed transition-colors ${
-                      isHighlighted
-                        ? 'bg-indigo-100/80 dark:bg-indigo-900/40 text-slate-900 dark:text-white ring-1 ring-indigo-300 dark:ring-indigo-700'
-                        : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/80'
+                      isCurrentlySpoken
+                        ? 'bg-emerald-100/80 dark:bg-emerald-950/60 text-slate-900 dark:text-white ring-2 ring-emerald-400/80 dark:ring-emerald-500/70'
+                        : isHighlighted
+                          ? 'bg-indigo-100/80 dark:bg-indigo-900/40 text-slate-900 dark:text-white ring-1 ring-indigo-300 dark:ring-indigo-700'
+                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/80'
                     }`}
                   >
-                    <span className="inline-block min-w-[1.75rem] font-semibold tabular-nums text-xs text-indigo-600 dark:text-indigo-400">
-                      {entry.number}
+                    <span className="inline-flex items-center gap-1 min-w-[2rem] font-semibold tabular-nums text-xs text-indigo-600 dark:text-indigo-400">
+                      {isCurrentlySpoken && (
+                        <Volume2
+                          className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>{entry.number}</span>
                     </span>
                     <span className={`font-serif ${fontClasses.chapter}`}>{entry.text}</span>
                   </button>

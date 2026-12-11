@@ -15,22 +15,100 @@ import {
 
 export type SpeechStatus = 'idle' | 'loading' | 'speaking' | 'paused';
 
+export interface SpeechQueueItem {
+  id: string | number;
+  text: string;
+}
+
 export interface UseSpeechReaderResult {
   isSupported: boolean;
   status: SpeechStatus;
   activeSource: string | null;
+  activeQueueItemId: string | number | null;
   rate: SpeechRate;
   setRate: (nextRate: SpeechRate) => void;
   selectedVoiceId: string;
   setSelectedVoiceId: (nextVoiceId: string) => void;
   browserVoices: SpeechSynthesisVoice[];
   speak: (text: string, language: BibleLanguage, sourceId: string) => void;
+  speakQueue: (
+    items: SpeechQueueItem[],
+    language: BibleLanguage,
+    sourceId: string,
+    startIndex?: number
+  ) => void;
   togglePause: () => void;
   stop: () => void;
 }
 
-const MAX_CLIENT_AUDIO_CACHE = 40;
+const MAX_CLIENT_AUDIO_CACHE = 80;
 const clientAudioUrlCache = new Map<string, string>();
+const inflightAudioRequests = new Map<string, Promise<string>>();
+
+async function fetchNeuralAudioUrl(
+  text: string,
+  language: BibleLanguage,
+  voiceId: string,
+  signal?: AbortSignal
+): Promise<string> {
+  const trimmed = text.replace(/\s+/g, ' ').trim();
+  const cacheKey = `${voiceId}:${trimmed}`;
+  const cached = clientAudioUrlCache.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  const inflight = inflightAudioRequests.get(cacheKey);
+  if (inflight) {
+    return inflight;
+  }
+
+  const requestPromise = (async () => {
+    const response = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: trimmed,
+        language,
+        voiceId,
+      }),
+      signal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`TTS endpoint responded with ${response.status}`);
+    }
+
+    const blob = await response.blob();
+    if (clientAudioUrlCache.size >= MAX_CLIENT_AUDIO_CACHE) {
+      const oldestEntry = clientAudioUrlCache.entries().next().value as
+        | [string, string]
+        | undefined;
+      if (oldestEntry) {
+        URL.revokeObjectURL(oldestEntry[1]);
+        clientAudioUrlCache.delete(oldestEntry[0]);
+      }
+    }
+
+    const objectUrl = URL.createObjectURL(blob);
+    clientAudioUrlCache.set(cacheKey, objectUrl);
+    return objectUrl;
+  })();
+
+  inflightAudioRequests.set(cacheKey, requestPromise);
+  try {
+    return await requestPromise;
+  } finally {
+    inflightAudioRequests.delete(cacheKey);
+  }
+}
+
+interface ActiveQueueState {
+  items: SpeechQueueItem[];
+  index: number;
+  language: BibleLanguage;
+  sourceId: string;
+}
 
 export function useSpeechReader(language: BibleLanguage): UseSpeechReaderResult {
   const hasWebSpeech =
@@ -43,6 +121,9 @@ export function useSpeechReader(language: BibleLanguage): UseSpeechReaderResult 
 
   const [status, setStatus] = React.useState<SpeechStatus>('idle');
   const [activeSource, setActiveSource] = React.useState<string | null>(null);
+  const [activeQueueItemId, setActiveQueueItemId] = React.useState<string | number | null>(
+    null
+  );
   const [rate, setRateState] = React.useState<SpeechRate>(() => loadSpeechRate());
   const [selectedVoiceId, setSelectedVoiceIdState] = React.useState<string>(() =>
     loadSelectedVoiceId(language)
@@ -53,16 +134,23 @@ export function useSpeechReader(language: BibleLanguage): UseSpeechReaderResult 
 
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const ttsAbortRef = React.useRef<AbortController | null>(null);
+  const prefetchAbortRef = React.useRef<AbortController | null>(null);
   const activeEngineRef = React.useRef<'neural' | 'browser' | null>(null);
-  const lastPlaybackRef = React.useRef<{
-    text: string;
-    language: BibleLanguage;
-    sourceId: string;
-  } | null>(null);
+  const sessionIdRef = React.useRef(0);
+  const queueStateRef = React.useRef<ActiveQueueState | null>(null);
+  const rateRef = React.useRef<SpeechRate>(rate);
+  const voiceSelectionRef = React.useRef<string>(selectedVoiceId);
+  const allBrowserVoicesRef = React.useRef<SpeechSynthesisVoice[]>(allBrowserVoices);
+
+  rateRef.current = rate;
+  voiceSelectionRef.current = selectedVoiceId;
+  allBrowserVoicesRef.current = allBrowserVoices;
 
   // Sync saved voice preference when active UI language changes
   React.useEffect(() => {
-    setSelectedVoiceIdState(loadSelectedVoiceId(language));
+    const saved = loadSelectedVoiceId(language);
+    setSelectedVoiceIdState(saved);
+    voiceSelectionRef.current = saved;
   }, [language]);
 
   // Listen for browser Web Speech voices
@@ -71,7 +159,9 @@ export function useSpeechReader(language: BibleLanguage): UseSpeechReaderResult 
     const synth = window.speechSynthesis;
 
     const handleVoicesChanged = () => {
-      setAllBrowserVoices(synth.getVoices());
+      const next = synth.getVoices();
+      setAllBrowserVoices(next);
+      allBrowserVoicesRef.current = next;
     };
 
     handleVoicesChanged();
@@ -86,9 +176,11 @@ export function useSpeechReader(language: BibleLanguage): UseSpeechReaderResult 
     [allBrowserVoices, language]
   );
 
-  const cleanupPlayback = React.useCallback(() => {
+  const cleanupMediaOnly = React.useCallback(() => {
     ttsAbortRef.current?.abort();
     ttsAbortRef.current = null;
+    prefetchAbortRef.current?.abort();
+    prefetchAbortRef.current = null;
 
     if (audioRef.current) {
       audioRef.current.onended = null;
@@ -107,28 +199,46 @@ export function useSpeechReader(language: BibleLanguage): UseSpeechReaderResult 
 
   React.useEffect(() => {
     return () => {
-      cleanupPlayback();
+      sessionIdRef.current += 1;
+      cleanupMediaOnly();
     };
-  }, [cleanupPlayback]);
+  }, [cleanupMediaOnly]);
 
-  const stop = React.useCallback(() => {
-    cleanupPlayback();
-    lastPlaybackRef.current = null;
+  const finishPlayback = React.useCallback((sessionId: number) => {
+    if (sessionIdRef.current !== sessionId) return;
+    activeEngineRef.current = null;
+    queueStateRef.current = null;
     setStatus('idle');
     setActiveSource(null);
-  }, [cleanupPlayback]);
+    setActiveQueueItemId(null);
+  }, []);
 
-  const speakWithBrowser = React.useCallback(
+  const stop = React.useCallback(() => {
+    sessionIdRef.current += 1;
+    cleanupMediaOnly();
+    queueStateRef.current = null;
+    setStatus('idle');
+    setActiveSource(null);
+    setActiveQueueItemId(null);
+  }, [cleanupMediaOnly]);
+
+  const playIndexRef = React.useRef<
+    (sessionId: number, index: number, voiceOverride?: string) => void
+  >(() => {});
+
+  const speakBrowserItem = React.useCallback(
     (
+      sessionId: number,
       text: string,
       targetLanguage: BibleLanguage,
       sourceId: string,
-      playbackRate: SpeechRate,
-      preferredVoiceURI?: string
+      itemId: string | number | null,
+      preferredVoiceURI?: string,
+      onComplete?: () => void
     ) => {
+      if (sessionIdRef.current !== sessionId) return;
       if (!hasWebSpeech || !text.trim()) {
-        setStatus('idle');
-        setActiveSource(null);
+        finishPlayback(sessionId);
         return;
       }
 
@@ -137,10 +247,12 @@ export function useSpeechReader(language: BibleLanguage): UseSpeechReaderResult 
 
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = SPEECH_LOCALE_BY_LANGUAGE[targetLanguage];
-      utterance.rate = playbackRate;
+      utterance.rate = rateRef.current;
 
       const availableVoices =
-        allBrowserVoices.length > 0 ? allBrowserVoices : synth.getVoices();
+        allBrowserVoicesRef.current.length > 0
+          ? allBrowserVoicesRef.current
+          : synth.getVoices();
       const matchedVoice =
         (preferredVoiceURI
           ? availableVoices.find((v) => v.voiceURI === preferredVoiceURI)
@@ -151,155 +263,213 @@ export function useSpeechReader(language: BibleLanguage): UseSpeechReaderResult 
       }
 
       utterance.onstart = () => {
+        if (sessionIdRef.current !== sessionId) return;
         setStatus('speaking');
         setActiveSource(sourceId);
+        setActiveQueueItemId(itemId);
       };
       utterance.onpause = () => {
+        if (sessionIdRef.current !== sessionId) return;
         setStatus('paused');
       };
       utterance.onresume = () => {
+        if (sessionIdRef.current !== sessionId) return;
         setStatus('speaking');
       };
       utterance.onend = () => {
-        activeEngineRef.current = null;
-        setStatus('idle');
-        setActiveSource(null);
+        if (sessionIdRef.current !== sessionId) return;
+        if (onComplete) {
+          onComplete();
+        } else {
+          finishPlayback(sessionId);
+        }
       };
       utterance.onerror = () => {
-        activeEngineRef.current = null;
-        setStatus('idle');
-        setActiveSource(null);
+        finishPlayback(sessionId);
       };
 
       activeEngineRef.current = 'browser';
-      lastPlaybackRef.current = { text, language: targetLanguage, sourceId };
       setStatus('speaking');
       setActiveSource(sourceId);
+      setActiveQueueItemId(itemId);
       synth.speak(utterance);
     },
-    [allBrowserVoices, hasWebSpeech]
+    [finishPlayback, hasWebSpeech]
   );
 
-  const speakWithNeural = React.useCallback(
-    async (
-      text: string,
-      targetLanguage: BibleLanguage,
-      sourceId: string,
-      playbackRate: SpeechRate,
-      requestedVoiceId: string
-    ) => {
-      const resolvedVoice = resolveNeuralVoice(targetLanguage, requestedVoiceId);
-      const voiceId = resolvedVoice?.id;
-      if (!hasAudio || !voiceId) {
-        speakWithBrowser(text, targetLanguage, sourceId, playbackRate);
+  const playIndex = React.useCallback(
+    async (sessionId: number, index: number, voiceOverride?: string) => {
+      if (sessionIdRef.current !== sessionId) return;
+      const queue = queueStateRef.current;
+      if (!queue || index < 0 || index >= queue.items.length) {
+        finishPlayback(sessionId);
         return;
       }
 
-      const trimmed = text.replace(/\s+/g, ' ').trim();
-      const cacheKey = `${voiceId}:${trimmed}`;
-      let objectUrl = clientAudioUrlCache.get(cacheKey);
+      queue.index = index;
+      const item = queue.items[index];
+      const itemId = queue.items.length > 1 ? item.id : null;
+      const hasNext = index + 1 < queue.items.length;
+
+      const advanceNext = () => {
+        if (sessionIdRef.current !== sessionId) return;
+        if (hasNext) {
+          void playIndexRef.current(sessionId, index + 1);
+        } else {
+          finishPlayback(sessionId);
+        }
+      };
+
+      cleanupMediaOnly();
+
+      const voiceValue = voiceOverride ?? voiceSelectionRef.current;
+      const parsed = parseVoiceSelection(voiceValue);
+
+      if (parsed.kind === 'browser') {
+        speakBrowserItem(
+          sessionId,
+          item.text,
+          queue.language,
+          queue.sourceId,
+          itemId,
+          parsed.voiceURI,
+          advanceNext
+        );
+        return;
+      }
+
+      const resolvedVoice = resolveNeuralVoice(queue.language, parsed.voiceId);
+      if (!hasAudio || !resolvedVoice) {
+        speakBrowserItem(
+          sessionId,
+          item.text,
+          queue.language,
+          queue.sourceId,
+          itemId,
+          undefined,
+          advanceNext
+        );
+        return;
+      }
 
       const controller = new AbortController();
       ttsAbortRef.current = controller;
-      lastPlaybackRef.current = { text: trimmed, language: targetLanguage, sourceId };
+
+      setStatus('loading');
+      setActiveSource(queue.sourceId);
+      setActiveQueueItemId(itemId);
 
       try {
-        if (!objectUrl) {
-          setStatus('loading');
-          setActiveSource(sourceId);
+        const objectUrl = await fetchNeuralAudioUrl(
+          item.text,
+          queue.language,
+          resolvedVoice.id,
+          controller.signal
+        );
 
-          const response = await fetch('/api/tts', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              text: trimmed,
-              language: targetLanguage,
-              voiceId,
-            }),
-            signal: controller.signal,
-          });
-
-          if (!response.ok) {
-            throw new Error(`TTS endpoint responded with ${response.status}`);
-          }
-
-          const blob = await response.blob();
-          if (controller.signal.aborted) return;
-
-          if (clientAudioUrlCache.size >= MAX_CLIENT_AUDIO_CACHE) {
-            const oldestEntry = clientAudioUrlCache.entries().next().value as
-              | [string, string]
-              | undefined;
-            if (oldestEntry) {
-              URL.revokeObjectURL(oldestEntry[1]);
-              clientAudioUrlCache.delete(oldestEntry[0]);
-            }
-          }
-
-          objectUrl = URL.createObjectURL(blob);
-          clientAudioUrlCache.set(cacheKey, objectUrl);
+        if (sessionIdRef.current !== sessionId || controller.signal.aborted) {
+          return;
         }
 
-        if (controller.signal.aborted) return;
-
         const audio = new Audio(objectUrl);
-        audio.playbackRate = playbackRate;
+        audio.playbackRate = rateRef.current;
         audioRef.current = audio;
         activeEngineRef.current = 'neural';
 
         audio.onended = () => {
           audioRef.current = null;
-          activeEngineRef.current = null;
-          setStatus('idle');
-          setActiveSource(null);
+          advanceNext();
         };
 
         audio.onerror = () => {
           audioRef.current = null;
-          activeEngineRef.current = null;
-          speakWithBrowser(trimmed, targetLanguage, sourceId, playbackRate);
+          speakBrowserItem(
+            sessionId,
+            item.text,
+            queue.language,
+            queue.sourceId,
+            itemId,
+            undefined,
+            advanceNext
+          );
         };
 
         await audio.play();
-        if (!controller.signal.aborted) {
-          setStatus('speaking');
-          setActiveSource(sourceId);
+        if (sessionIdRef.current !== sessionId || controller.signal.aborted) {
+          audio.pause();
+          return;
+        }
+
+        setStatus('speaking');
+        setActiveSource(queue.sourceId);
+        setActiveQueueItemId(itemId);
+
+        // Background prefetch of the next verse for gapless auto-advance
+        if (hasNext) {
+          const nextItem = queue.items[index + 1];
+          const prefetchController = new AbortController();
+          prefetchAbortRef.current = prefetchController;
+          void fetchNeuralAudioUrl(
+            nextItem.text,
+            queue.language,
+            resolvedVoice.id,
+            prefetchController.signal
+          ).catch(() => {
+            // Prefetch failures are harmless; playIndex will handle or fallback on demand
+          });
         }
       } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') {
+        if (
+          sessionIdRef.current !== sessionId ||
+          (err instanceof DOMException && err.name === 'AbortError')
+        ) {
           return;
         }
         // Seamless automatic fallback to best-ranked browser voice
-        speakWithBrowser(trimmed, targetLanguage, sourceId, playbackRate);
+        speakBrowserItem(
+          sessionId,
+          item.text,
+          queue.language,
+          queue.sourceId,
+          itemId,
+          undefined,
+          advanceNext
+        );
       }
     },
-    [hasAudio, speakWithBrowser]
+    [cleanupMediaOnly, finishPlayback, hasAudio, speakBrowserItem]
   );
 
-  const startPlayback = React.useCallback(
+  playIndexRef.current = playIndex;
+
+  const speakQueue = React.useCallback(
     (
-      text: string,
+      items: SpeechQueueItem[],
       targetLanguage: BibleLanguage,
       sourceId: string,
-      playbackRate: SpeechRate,
-      voiceSelectionValue: string
+      startIndex = 0
     ) => {
-      cleanupPlayback();
-      const parsed = parseVoiceSelection(voiceSelectionValue);
-      if (parsed.kind === 'browser') {
-        speakWithBrowser(text, targetLanguage, sourceId, playbackRate, parsed.voiceURI);
-      } else {
-        void speakWithNeural(text, targetLanguage, sourceId, playbackRate, parsed.voiceId);
-      }
+      if (!isSupported || items.length === 0) return;
+      const clampedStart = Math.max(0, Math.min(startIndex, items.length - 1));
+      const nextSessionId = sessionIdRef.current + 1;
+      sessionIdRef.current = nextSessionId;
+      queueStateRef.current = {
+        items,
+        index: clampedStart,
+        language: targetLanguage,
+        sourceId,
+      };
+      void playIndex(nextSessionId, clampedStart);
     },
-    [cleanupPlayback, speakWithBrowser, speakWithNeural]
+    [isSupported, playIndex]
   );
 
   const speak = React.useCallback(
     (text: string, targetLanguage: BibleLanguage, sourceId: string) => {
-      startPlayback(text, targetLanguage, sourceId, rate, selectedVoiceId);
+      if (!text.trim()) return;
+      speakQueue([{ id: sourceId, text }], targetLanguage, sourceId, 0);
     },
-    [rate, selectedVoiceId, startPlayback]
+    [speakQueue]
   );
 
   const togglePause = React.useCallback(() => {
@@ -329,10 +499,10 @@ export function useSpeechReader(language: BibleLanguage): UseSpeechReaderResult 
   const setRate = React.useCallback(
     (nextRate: SpeechRate) => {
       setRateState(nextRate);
+      rateRef.current = nextRate;
       saveSpeechRate(nextRate);
 
       if (activeEngineRef.current === 'neural' && audioRef.current) {
-        // Real-time speed change without restarting audio!
         audioRef.current.playbackRate = nextRate;
         return;
       }
@@ -340,38 +510,43 @@ export function useSpeechReader(language: BibleLanguage): UseSpeechReaderResult 
       if (
         activeEngineRef.current === 'browser' &&
         status !== 'idle' &&
-        lastPlaybackRef.current
+        queueStateRef.current
       ) {
-        const { text, language: playLang, sourceId } = lastPlaybackRef.current;
-        startPlayback(text, playLang, sourceId, nextRate, selectedVoiceId);
+        const currentSession = sessionIdRef.current + 1;
+        sessionIdRef.current = currentSession;
+        void playIndex(currentSession, queueStateRef.current.index);
       }
     },
-    [selectedVoiceId, startPlayback, status]
+    [playIndex, status]
   );
 
   const setSelectedVoiceId = React.useCallback(
     (nextVoiceId: string) => {
       setSelectedVoiceIdState(nextVoiceId);
+      voiceSelectionRef.current = nextVoiceId;
       saveSelectedVoiceId(language, nextVoiceId);
 
-      if (status !== 'idle' && lastPlaybackRef.current) {
-        const { text, language: playLang, sourceId } = lastPlaybackRef.current;
-        startPlayback(text, playLang, sourceId, rate, nextVoiceId);
+      if (status !== 'idle' && queueStateRef.current) {
+        const currentSession = sessionIdRef.current + 1;
+        sessionIdRef.current = currentSession;
+        void playIndex(currentSession, queueStateRef.current.index, nextVoiceId);
       }
     },
-    [language, rate, startPlayback, status]
+    [language, playIndex, status]
   );
 
   return {
     isSupported,
     status,
     activeSource,
+    activeQueueItemId,
     rate,
     setRate,
     selectedVoiceId,
     setSelectedVoiceId,
     browserVoices,
     speak,
+    speakQueue,
     togglePause,
     stop,
   };

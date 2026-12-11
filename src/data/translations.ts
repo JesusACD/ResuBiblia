@@ -75,6 +75,8 @@ export interface Translations {
   loadingChapter: string;
   chapterLoadError: string;
   chapterClickHint: string;
+  listenChapter: string;
+  readingVerseLabel: string;
   aiStudyTitle: string;
   aiStudyDescription: string;
   generateAnalysis: string;
@@ -166,6 +168,8 @@ export const translations: Record<BibleLanguage, Translations> = {
     loadingChapter: 'Loading full chapter...',
     chapterLoadError: 'Could not load chapter context.',
     chapterClickHint: 'Click any verse to jump to it',
+    listenChapter: 'Listen to chapter',
+    readingVerseLabel: 'Reading v.',
     aiStudyTitle: 'AI Study & Summary',
     aiStudyDescription:
       'Generate a concise summary, historical context, cultural background, and practical applications on demand.',
@@ -255,7 +259,9 @@ export const translations: Record<BibleLanguage, Translations> = {
     hideChapter: 'Ocultar capítulo',
     loadingChapter: 'Cargando capítulo completo...',
     chapterLoadError: 'No se pudo cargar el contexto del capítulo.',
-    chapterClickHint: 'Haz clic en cualquier versículo para ir a él',
+    chapterClickHint: 'Haz clic en un versículo para ir o saltar la lectura',
+    listenChapter: 'Escuchar capítulo',
+    readingVerseLabel: 'Leyendo v.',
     aiStudyTitle: 'Resumen y Estudio con IA',
     aiStudyDescription:
       'Genera bajo demanda un resumen conciso, contexto histórico, aspectos culturales y aplicaciones prácticas sin gastar tokens automáticamente.',
@@ -345,7 +351,9 @@ export const translations: Record<BibleLanguage, Translations> = {
     hideChapter: 'Ocultar capítulo',
     loadingChapter: 'Carregando capítulo completo...',
     chapterLoadError: 'Não foi possível carregar o contexto do capítulo.',
-    chapterClickHint: 'Clique em qualquer versículo para ir até ele',
+    chapterClickHint: 'Clique em um versículo para ir ou pular a leitura',
+    listenChapter: 'Ouvir capítulo',
+    readingVerseLabel: 'Lendo v.',
     aiStudyTitle: 'Resumo e Estudo com IA',
     aiStudyDescription:
       'Gere sob demanda um resumo conciso, contexto histórico, aspectos culturais e aplicações práticas sem gastar tokens automaticamente.',
@@ -435,7 +443,9 @@ export const translations: Record<BibleLanguage, Translations> = {
     hideChapter: 'إخفاء الإصحاح',
     loadingChapter: 'جاري تحميل الإصحاح الكامل...',
     chapterLoadError: 'تعذر تحميل سياق الإصحاح.',
-    chapterClickHint: 'انقر على أي آية للانتقال إليها',
+    chapterClickHint: 'انقر على أي آية للانتقال أو متابعة الاستماع منها',
+    listenChapter: 'استماع للإصحاح',
+    readingVerseLabel: 'قراءة آية',
     aiStudyTitle: 'ملخص ودراسة بالذكاء الاصطناعي',
     aiStudyDescription:
       'أنشئ عند الطلب ملخصًا موجزًا وسياقًا تاريخيًا وجوانب ثقافية وتطبيقات عملية دون استهلاك تلقائي للرصيد.',
@@ -525,7 +535,9 @@ export const translations: Record<BibleLanguage, Translations> = {
     hideChapter: '收起章节',
     loadingChapter: '正在加载完整章节...',
     chapterLoadError: '无法加载完整章节内容。',
-    chapterClickHint: '点击任意经文即可跳转阅读',
+    chapterClickHint: '点击任意经文即可跳转或从此处继续朗读',
+    listenChapter: '朗读整章',
+    readingVerseLabel: '正在朗读第',
     aiStudyTitle: 'AI 经文摘要与研读',
     aiStudyDescription:
       '按需生成简明摘要、历史背景、文化层面和实际应用，不会自动消耗 Token。',
