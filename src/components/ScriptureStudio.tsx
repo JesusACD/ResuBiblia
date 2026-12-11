@@ -12,10 +12,13 @@ import {
   Image as ImageIcon,
   Loader2,
   Pause,
+  PenLine,
   Play,
   Share2,
   Square,
+  Trash2,
   Volume2,
+  X,
 } from 'lucide-react';
 import { BibleChapter, BibleLanguage, BibleVerse } from '../types/bible';
 import { fetchChapter, fetchVerse } from '../services/bibleApi';
@@ -29,6 +32,14 @@ import {
 import { neuralVoicesByLanguage } from '../data/ttsVoices';
 import { translations } from '../data/translations';
 import { formatVerseRefRange } from '../utils/storage';
+import {
+  AnnotationsMap,
+  getAnnotationKey,
+  HIGHLIGHT_COLORS,
+  HIGHLIGHT_INK_STYLES,
+  HighlightColor,
+  UpsertAnnotationInput,
+} from '../utils/annotations';
 import {
   loadReadingFontSize,
   PASSAGE_FONT_CLASSES,
@@ -49,9 +60,11 @@ interface ScriptureStudioProps {
   language: BibleLanguage;
   isFavorite: boolean;
   isVerseLoading: boolean;
+  annotations: AnnotationsMap;
   onToggleFavorite: (verse: BibleVerse) => void;
   onNavigateVerse: (nextVerse: number) => void;
   onChangeVersion: (nextTranslationId: string) => void;
+  onUpdateAnnotation: (input: UpsertAnnotationInput) => void;
 }
 
 function PassageText({
@@ -59,11 +72,13 @@ function PassageText({
   fontSize,
   compact = false,
   dropCap = false,
+  highlightColor,
 }: {
   verse: BibleVerse;
   fontSize: ReadingFontSize;
   compact?: boolean;
   dropCap?: boolean;
+  highlightColor?: HighlightColor;
 }) {
   const isRange = Boolean(verse.verses && verse.verses.length > 1);
   const textDir = verse.language === 'ar' ? 'rtl' : 'ltr';
@@ -71,6 +86,9 @@ function PassageText({
     ? PASSAGE_FONT_CLASSES[fontSize].compact
     : PASSAGE_FONT_CLASSES[fontSize].standard;
   const useDropCap = dropCap && !isRange && verse.language !== 'zh' && verse.language !== 'ar';
+  const highlightWash = highlightColor
+    ? `${HIGHLIGHT_INK_STYLES[highlightColor].wash} rounded-sm px-1 py-0.5 [box-decoration-break:clone]`
+    : '';
 
   if (isRange && verse.verses) {
     return (
@@ -83,7 +101,11 @@ function PassageText({
             <sup className="font-display text-xs font-bold text-[#8b2626] dark:text-[#d4a853] me-1 select-none">
               {v.number}
             </sup>
-            {v.text}{' '}
+            {highlightColor ? (
+              <mark className={`text-inherit ${highlightWash}`}>{v.text}</mark>
+            ) : (
+              v.text
+            )}{' '}
           </span>
         ))}
       </p>
@@ -97,7 +119,11 @@ function PassageText({
         useDropCap ? 'codex-dropcap' : ''
       }`}
     >
-      {verse.text}
+      {highlightColor ? (
+        <mark className={`text-inherit ${highlightWash}`}>{verse.text}</mark>
+      ) : (
+        verse.text
+      )}
     </p>
   );
 }
@@ -107,9 +133,11 @@ export function ScriptureStudio({
   language,
   isFavorite,
   isVerseLoading,
+  annotations,
   onToggleFavorite,
   onNavigateVerse,
   onChangeVersion,
+  onUpdateAnnotation,
 }: ScriptureStudioProps) {
   const [readingTab, setReadingTab] = React.useState<ReadingTab>('passage');
   const [fontSize, setFontSize] = React.useState<ReadingFontSize>(() =>
@@ -118,6 +146,8 @@ export function ScriptureStudio({
   const [copiedVerse, setCopiedVerse] = React.useState(false);
   const [copiedLink, setCopiedLink] = React.useState(false);
   const [showImageModal, setShowImageModal] = React.useState(false);
+  const [isEditingNote, setIsEditingNote] = React.useState(false);
+  const [noteDraft, setNoteDraft] = React.useState('');
 
   // Full chapter state
   const [chapterData, setChapterData] = React.useState<BibleChapter | null>(null);
@@ -154,6 +184,72 @@ export function ScriptureStudio({
   const canDecreaseFont = fontSize !== READING_FONT_SIZES[0];
   const canIncreaseFont = fontSize !== READING_FONT_SIZES[READING_FONT_SIZES.length - 1];
   const fontClasses = PASSAGE_FONT_CLASSES[fontSize];
+  const currentAnnotationKey = getAnnotationKey(
+    verse.bookId,
+    verse.chapter,
+    verse.verse,
+    verse.endVerse
+  );
+  const currentAnnotation = annotations[currentAnnotationKey];
+
+  const highlightColorLabels: Record<HighlightColor, string> = {
+    gold: t.highlightGold,
+    crimson: t.highlightCrimson,
+    olive: t.highlightOlive,
+    sapphire: t.highlightSapphire,
+  };
+
+  React.useEffect(() => {
+    setIsEditingNote(false);
+    setNoteDraft(currentAnnotation?.note ?? '');
+  }, [currentAnnotationKey, currentAnnotation?.note]);
+
+  const handleToggleHighlight = (color: HighlightColor) => {
+    const nextColor = currentAnnotation?.color === color ? null : color;
+    onUpdateAnnotation({
+      bookId: verse.bookId,
+      chapter: verse.chapter,
+      verse: verse.verse,
+      endVerse: verse.endVerse,
+      color: nextColor,
+      snippet: verse.text,
+      language,
+      translationId: verse.translationId,
+      translationName: verse.translationName,
+    });
+  };
+
+  const handleOpenNoteEditor = () => {
+    setNoteDraft(currentAnnotation?.note ?? '');
+    setIsEditingNote(true);
+  };
+
+  const handleSaveNote = () => {
+    onUpdateAnnotation({
+      bookId: verse.bookId,
+      chapter: verse.chapter,
+      verse: verse.verse,
+      endVerse: verse.endVerse,
+      note: noteDraft,
+      snippet: verse.text,
+      language,
+      translationId: verse.translationId,
+      translationName: verse.translationName,
+    });
+    setIsEditingNote(false);
+  };
+
+  const handleDeleteNote = () => {
+    onUpdateAnnotation({
+      bookId: verse.bookId,
+      chapter: verse.chapter,
+      verse: verse.verse,
+      endVerse: verse.endVerse,
+      note: null,
+    });
+    setNoteDraft('');
+    setIsEditingNote(false);
+  };
 
   const isSpeakingPassage =
     speech.status !== 'idle' && speech.activeSource === 'passage';
@@ -587,14 +683,176 @@ export function ScriptureStudio({
 
                   {/* Pasaje con Capitular Iluminada */}
                   <div className="px-1 sm:px-3">
-                    <PassageText verse={verse} fontSize={fontSize} dropCap />
+                    <PassageText
+                      verse={verse}
+                      fontSize={fontSize}
+                      dropCap
+                      highlightColor={currentAnnotation?.color}
+                    />
                   </div>
 
                   {/* Ornamento de cierre */}
-                  <div className="text-center pt-2">
+                  <div className="text-center pt-1">
                     <span className="font-scripture italic text-sm text-[#8a704d] dark:text-[#9c8465]">
                       — {verse.translationName} —
                     </span>
+                  </div>
+
+                  {/* Barra editorial de tintas de subrayado y nota al margen */}
+                  <div className="pt-2 border-t border-[#d4bf99]/55 dark:border-[#d4a853]/15 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div
+                        role="group"
+                        aria-label={t.highlightLabel}
+                        className="inline-flex items-center gap-1.5"
+                      >
+                        <span className="font-display text-[10px] uppercase tracking-[0.12em] text-[#8a704d] dark:text-[#9c8465] me-1">
+                          {t.highlightLabel}:
+                        </span>
+                        {HIGHLIGHT_COLORS.map((color) => {
+                          const isSelected = currentAnnotation?.color === color;
+                          const style = HIGHLIGHT_INK_STYLES[color];
+                          const label = highlightColorLabels[color];
+                          return (
+                            <button
+                              key={color}
+                              type="button"
+                              onClick={() => handleToggleHighlight(color)}
+                              aria-pressed={isSelected}
+                              aria-label={label}
+                              title={isSelected ? `${label} (${t.clearHighlight})` : label}
+                              className={`w-5 h-5 rounded-full transition-transform ${style.dot} ${
+                                isSelected
+                                  ? `ring-2 ring-offset-2 ring-offset-[#fbf5e8] dark:ring-offset-[#1c1610] ${style.ring} scale-110`
+                                  : 'opacity-70 hover:opacity-100 hover:scale-105'
+                              }`}
+                            />
+                          );
+                        })}
+                        {currentAnnotation?.color && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleHighlight(currentAnnotation.color!)}
+                            aria-label={t.clearHighlight}
+                            title={t.clearHighlight}
+                            className="p-0.5 ms-0.5 rounded text-[#8a704d] hover:text-[#8b2626] dark:text-[#9c8465] dark:hover:text-[#e07a6d] transition-colors"
+                          >
+                            <X className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleOpenNoteEditor}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs border transition-colors ${
+                          currentAnnotation?.note || isEditingNote
+                            ? 'bg-[#8b2626]/10 dark:bg-[#d4a853]/15 border-[#8b2626]/35 dark:border-[#d4a853]/45 text-[#8b2626] dark:text-[#e7c985] font-medium'
+                            : 'border-[#d4bf99] dark:border-[#d4a853]/25 bg-[#fffdf7]/70 dark:bg-[#17120d] text-[#6d5230] dark:text-[#c7a978] hover:border-[#8b2626]/60 dark:hover:border-[#d4a853]/65'
+                        }`}
+                      >
+                        <PenLine className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>
+                          {currentAnnotation?.note ? t.editMarginNote : t.addMarginNote}
+                        </span>
+                      </button>
+                    </div>
+
+                    {/* Editor inline de nota al margen */}
+                    {isEditingNote ? (
+                      <div className="rounded-md border border-[#c7a978]/85 dark:border-[#d4a853]/35 bg-[#f4ebd8]/80 dark:bg-[#16110c] p-3 space-y-2.5">
+                        <label
+                          htmlFor="margin-note-input"
+                          className="block font-display text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8b2626] dark:text-[#d4a853]"
+                        >
+                          ✦ {t.marginNoteTitle}
+                        </label>
+                        <textarea
+                          id="margin-note-input"
+                          rows={3}
+                          value={noteDraft}
+                          onChange={(e) => setNoteDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                              e.preventDefault();
+                              handleSaveNote();
+                            }
+                          }}
+                          placeholder={t.marginNotePlaceholder}
+                          className="w-full rounded border border-[#d4bf99] dark:border-[#d4a853]/25 bg-[#fffdf7] dark:bg-[#1e1711] px-3 py-2 font-scripture text-sm sm:text-base text-[#291e14] dark:text-[#efe3cf] placeholder-[#9b8262] dark:placeholder-[#7d684d] focus:border-[#b88835] focus:ring-1 focus:ring-[#b88835] resize-y"
+                        />
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            {currentAnnotation?.note && (
+                              <button
+                                type="button"
+                                onClick={handleDeleteNote}
+                                className="inline-flex items-center gap-1 text-xs text-[#8b2626] dark:text-[#e07a6d] hover:underline"
+                              >
+                                <Trash2 className="w-3 h-3" aria-hidden="true" />
+                                <span>{t.deleteNote}</span>
+                              </button>
+                            )}
+                          </div>
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNoteDraft(currentAnnotation?.note ?? '');
+                                setIsEditingNote(false);
+                              }}
+                              className="px-2.5 py-1 rounded text-xs border border-[#d4bf99] dark:border-[#d4a853]/25 text-[#6d5230] dark:text-[#b59c78] hover:text-[#291e14] dark:hover:text-[#efe3cf] transition-colors"
+                            >
+                              {t.cancel}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleSaveNote}
+                              className="px-3 py-1 rounded font-display text-[10px] font-semibold uppercase tracking-[0.12em] text-[#fbf5e8] bg-[#8b2626] hover:bg-[#6e1c1c] dark:bg-[#b88835] dark:hover:bg-[#d4a853] dark:text-[#19110a] transition-colors"
+                            >
+                              {t.saveNote}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : currentAnnotation?.note ? (
+                      <div
+                        className={`rounded-e-md border-s-2 ${
+                          currentAnnotation.color
+                            ? HIGHLIGHT_INK_STYLES[currentAnnotation.color].border
+                            : 'border-[#b88835] dark:border-[#d4a853]'
+                        } bg-[#f4ebd8]/65 dark:bg-[#17120d]/90 px-3.5 py-2.5 space-y-1`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-display text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8b2626] dark:text-[#d4a853]">
+                            ✦ {t.marginNoteTitle}
+                          </span>
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={handleOpenNoteEditor}
+                              aria-label={t.editMarginNote}
+                              title={t.editMarginNote}
+                              className="p-1 rounded text-[#7a6040] hover:text-[#291e14] dark:text-[#9c8465] dark:hover:text-[#e7c985] transition-colors"
+                            >
+                              <PenLine className="w-3 h-3" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleDeleteNote}
+                              aria-label={t.deleteNote}
+                              title={t.deleteNote}
+                              className="p-1 rounded text-[#7a6040] hover:text-[#8b2626] dark:text-[#9c8465] dark:hover:text-[#e07a6d] transition-colors"
+                            >
+                              <Trash2 className="w-3 h-3" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                        <p className="font-scripture italic text-sm sm:text-base text-[#3c2a1a] dark:text-[#dfd1b8] leading-relaxed whitespace-pre-wrap">
+                          {currentAnnotation.note}
+                        </p>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               )}
@@ -625,6 +883,11 @@ export function ScriptureStudio({
                         const isCurrentlySpoken = playingChapterVerseNumber === entry.number;
                         const isHighlighted =
                           entry.number >= verse.verse && entry.number <= lastVerseInSelection;
+                        const entryAnnotation =
+                          annotations[getAnnotationKey(verse.bookId, verse.chapter, entry.number)];
+                        const entryInkClass = entryAnnotation?.color
+                          ? HIGHLIGHT_INK_STYLES[entryAnnotation.color].chapterRow
+                          : '';
                         const shouldScrollTarget =
                           playingChapterVerseNumber !== null
                             ? isCurrentlySpoken
@@ -646,15 +909,23 @@ export function ScriptureStudio({
                               isCurrentlySpoken
                                 ? 'bg-[#e7c985]/35 dark:bg-[#d4a853]/20 text-[#1d140c] dark:text-[#fff7e6] ring-1 ring-[#b88835] dark:ring-[#d4a853]'
                                 : isHighlighted
-                                  ? 'bg-[#8b2626]/10 dark:bg-[#8b2626]/25 text-[#291e14] dark:text-[#f4e8d2] ring-1 ring-[#8b2626]/35 dark:ring-[#d4a853]/40'
-                                  : 'text-[#362719] dark:text-[#ded0b8] hover:bg-[#efe2c6]/60 dark:hover:bg-[#261e16]'
+                                  ? `${entryInkClass || 'bg-[#8b2626]/10 dark:bg-[#8b2626]/25'} text-[#291e14] dark:text-[#f4e8d2] ring-1 ring-[#8b2626]/35 dark:ring-[#d4a853]/40`
+                                  : entryInkClass
+                                    ? `${entryInkClass} text-[#291e14] dark:text-[#f2e6d0] hover:brightness-95 dark:hover:brightness-110`
+                                    : 'text-[#362719] dark:text-[#ded0b8] hover:bg-[#efe2c6]/60 dark:hover:bg-[#261e16]'
                             }`}
                           >
-                            <span className="inline-flex items-center gap-1 min-w-[2rem] font-display font-bold tabular-nums text-[11px] text-[#8b2626] dark:text-[#d4a853]">
+                            <span className="inline-flex items-center gap-1 min-w-[2.25rem] font-display font-bold tabular-nums text-[11px] text-[#8b2626] dark:text-[#d4a853]">
                               {isCurrentlySpoken && (
                                 <Volume2 className="w-3 h-3 shrink-0" aria-hidden="true" />
                               )}
                               <span>{entry.number}</span>
+                              {entryAnnotation?.note && (
+                                <PenLine
+                                  className="w-3 h-3 shrink-0 opacity-80"
+                                  aria-label={t.marginNoteTitle}
+                                />
+                              )}
                             </span>
                             <span className={`font-scripture ${fontClasses.chapter}`}>
                               {entry.text}

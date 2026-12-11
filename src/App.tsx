@@ -19,6 +19,15 @@ import {
   saveFavorites,
   saveHistory,
 } from './utils/storage';
+import {
+  AnnotationsMap,
+  loadAnnotations,
+  removeAnnotation,
+  saveAnnotations,
+  UpsertAnnotationInput,
+  upsertAnnotation,
+  VerseAnnotation,
+} from './utils/annotations';
 
 const LANGUAGE_STORAGE_KEY = 'resubiblia-language';
 const SUPPORTED_LANGUAGES: BibleLanguage[] = ['es', 'en', 'pt', 'ar', 'zh'];
@@ -47,6 +56,7 @@ function App() {
   const [language, setLanguage] = React.useState<BibleLanguage>(getInitialLanguage);
   const [favorites, setFavorites] = React.useState<SavedVerseItem[]>(() => loadFavorites());
   const [history, setHistory] = React.useState<SavedVerseItem[]>(() => loadHistory());
+  const [annotations, setAnnotations] = React.useState<AnnotationsMap>(() => loadAnnotations());
   const [showLibrary, setShowLibrary] = React.useState(false);
 
   const lastQueryRef = React.useRef<{
@@ -296,6 +306,39 @@ function App() {
     saveHistory([]);
   };
 
+  const handleUpdateAnnotation = (input: UpsertAnnotationInput) => {
+    setAnnotations((prev) => {
+      const next = upsertAnnotation(prev, input);
+      saveAnnotations(next);
+      return next;
+    });
+  };
+
+  const handleRemoveAnnotation = (key: string) => {
+    setAnnotations((prev) => {
+      const next = removeAnnotation(prev, key);
+      saveAnnotations(next);
+      return next;
+    });
+  };
+
+  const handleReplaceAnnotations = (nextMap: AnnotationsMap) => {
+    setAnnotations(nextMap);
+    saveAnnotations(nextMap);
+  };
+
+  const handleSelectAnnotation = (item: VerseAnnotation) => {
+    const versionForCurrentLang = resolveBibleVersion(language, item.translationId)?.id;
+    void executeFetch(
+      item.bookId,
+      item.chapter,
+      item.verse,
+      language,
+      versionForCurrentLang,
+      item.endVerse
+    );
+  };
+
   const handleSelectSaved = (item: SavedVerseItem) => {
     const versionForCurrentLang = resolveBibleVersion(language, item.translationId)?.id;
     void executeFetch(
@@ -340,6 +383,7 @@ function App() {
   const isCurrentFavorite = verse
     ? favorites.some((item) => getVerseKey(item) === getVerseKey(verse))
     : false;
+  const totalSavedCount = favorites.length + Object.keys(annotations).length;
 
   return (
     <div className="min-h-screen codex-desk text-[#291e14] dark:text-[#efe3cf] transition-colors duration-300">
@@ -348,7 +392,7 @@ function App() {
         onLanguageChange={handleLanguageChange}
         activeVerse={verse}
         isLoading={isLoading}
-        savedCount={favorites.length}
+        savedCount={totalSavedCount}
         onSearch={handleSearch}
         onResetHome={handleResetHome}
         onOpenLibrary={() => setShowLibrary(true)}
@@ -369,9 +413,11 @@ function App() {
               language={language}
               isFavorite={isCurrentFavorite}
               isVerseLoading={isLoading}
+              annotations={annotations}
               onToggleFavorite={handleToggleFavorite}
               onNavigateVerse={handleNavigateVerse}
               onChangeVersion={handleChangeVersion}
+              onUpdateAnnotation={handleUpdateAnnotation}
             />
           </div>
         ) : (
@@ -415,8 +461,11 @@ function App() {
               language={language}
               favorites={favorites}
               history={history}
+              annotations={annotations}
               onSelect={handleSelectSaved}
+              onSelectAnnotation={handleSelectAnnotation}
               onRemoveFavorite={handleRemoveFavorite}
+              onRemoveAnnotation={handleRemoveAnnotation}
               onClearHistory={handleClearHistory}
             />
           </div>
@@ -428,9 +477,13 @@ function App() {
         language={language}
         favorites={favorites}
         history={history}
+        annotations={annotations}
         onClose={() => setShowLibrary(false)}
         onSelect={handleSelectSaved}
+        onSelectAnnotation={handleSelectAnnotation}
         onRemoveFavorite={handleRemoveFavorite}
+        onRemoveAnnotation={handleRemoveAnnotation}
+        onImportAnnotations={handleReplaceAnnotations}
         onClearHistory={handleClearHistory}
       />
     </div>

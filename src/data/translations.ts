@@ -126,6 +126,26 @@ export interface Translations {
   enableDarkMode: string;
   enableLightMode: string;
   invalidReference: string;
+  highlightLabel: string;
+  highlightGold: string;
+  highlightCrimson: string;
+  highlightOlive: string;
+  highlightSapphire: string;
+  clearHighlight: string;
+  marginNoteTitle: string;
+  addMarginNote: string;
+  editMarginNote: string;
+  marginNotePlaceholder: string;
+  saveNote: string;
+  cancel: string;
+  deleteNote: string;
+  notesTab: string;
+  emptyNotes: string;
+  filterAllNotes: string;
+  exportNotes: string;
+  importNotes: string;
+  importSuccess: string;
+  importError: string;
 }
 
 export const translations: Record<BibleLanguage, Translations> = {
@@ -261,6 +281,26 @@ export const translations: Record<BibleLanguage, Translations> = {
     enableDarkMode: 'Enable dark mode',
     enableLightMode: 'Enable light mode',
     invalidReference: 'Enter a valid chapter and verse (ranges up to 20 verses).',
+    highlightLabel: 'Highlight ink',
+    highlightGold: 'Antique gold',
+    highlightCrimson: 'Crimson',
+    highlightOlive: 'Olive',
+    highlightSapphire: 'Sapphire',
+    clearHighlight: 'Remove highlight',
+    marginNoteTitle: 'Margin note',
+    addMarginNote: 'Add margin note',
+    editMarginNote: 'Edit note',
+    marginNotePlaceholder: 'Write a personal reflection, prayer, or study note in the margin...',
+    saveNote: 'Save note',
+    cancel: 'Cancel',
+    deleteNote: 'Delete note',
+    notesTab: 'Notes',
+    emptyNotes: 'Your highlighted verses and margin notes will appear here.',
+    filterAllNotes: 'All',
+    exportNotes: 'Export backup',
+    importNotes: 'Import',
+    importSuccess: 'Notes restored successfully.',
+    importError: 'Could not import that file. Choose a valid ResuBiblia JSON backup.',
   },
   es: {
     title: 'ResuBiblia',
@@ -394,6 +434,26 @@ export const translations: Record<BibleLanguage, Translations> = {
     enableDarkMode: 'Activar modo oscuro',
     enableLightMode: 'Activar modo claro',
     invalidReference: 'Ingresa un capítulo y versículo válidos (rangos de hasta 20 versículos).',
+    highlightLabel: 'Tinta de subrayado',
+    highlightGold: 'Oro antiguo',
+    highlightCrimson: 'Carmesí',
+    highlightOlive: 'Oliva',
+    highlightSapphire: 'Zafiro',
+    clearHighlight: 'Quitar subrayado',
+    marginNoteTitle: 'Nota al margen',
+    addMarginNote: 'Anotar al margen',
+    editMarginNote: 'Editar nota',
+    marginNotePlaceholder: 'Escribe una reflexión personal, oración o apunte al margen...',
+    saveNote: 'Guardar nota',
+    cancel: 'Cancelar',
+    deleteNote: 'Eliminar nota',
+    notesTab: 'Notas',
+    emptyNotes: 'Tus versículos subrayados y notas al margen aparecerán aquí.',
+    filterAllNotes: 'Todas',
+    exportNotes: 'Exportar respaldo',
+    importNotes: 'Importar',
+    importSuccess: 'Notas importadas correctamente.',
+    importError: 'No se pudo importar el archivo. Selecciona un respaldo JSON válido de ResuBiblia.',
   },
   pt: {
     title: 'ResuBiblia',
@@ -527,6 +587,26 @@ export const translations: Record<BibleLanguage, Translations> = {
     enableDarkMode: 'Ativar modo escuro',
     enableLightMode: 'Ativar modo claro',
     invalidReference: 'Informe capítulo e versículo válidos (trechos de até 20 versículos).',
+    highlightLabel: 'Tinta de destaque',
+    highlightGold: 'Ouro antigo',
+    highlightCrimson: 'Carmesim',
+    highlightOlive: 'Oliva',
+    highlightSapphire: 'Safira',
+    clearHighlight: 'Remover destaque',
+    marginNoteTitle: 'Nota à margem',
+    addMarginNote: 'Anotar à margem',
+    editMarginNote: 'Editar nota',
+    marginNotePlaceholder: 'Escreva uma reflexão pessoal, oração ou anotação à margem...',
+    saveNote: 'Salvar nota',
+    cancel: 'Cancelar',
+    deleteNote: 'Excluir nota',
+    notesTab: 'Notas',
+    emptyNotes: 'Seus versículos destacados e notas à margem aparecerão aqui.',
+    filterAllNotes: 'Todas',
+    exportNotes: 'Exportar backup',
+    importNotes: 'Importar',
+    importSuccess: 'Notas importadas com sucesso.',
+    importError: 'Não foi possível importar o arquivo. Escolha um backup JSON válido do ResuBiblia.',
   },
   ar: {
     title: 'ريسوبيبليا',
@@ -660,6 +740,26 @@ export const translations: Record<BibleLanguage, Translations> = {
     enableDarkMode: 'تفعيل الوضع الداكن',
     enableLightMode: 'تفعيل الوضع الفاتح',
     invalidReference: 'يرجى إدخال رقم إصحاح وآية صالحين (حتى 20 آية كحد أقصى).',
+    highlightLabel: 'حبر التمييز',
+    highlightGold: 'ذهبي عتيق',
+    highlightCrimson: 'قرمزي',
+    highlightOlive: 'زيتوني',
+    highlightSapphire: 'ياقوتي',
+    clearHighlight: 'إزالة التمييز',
+    marginNoteTitle: 'ملاحظة هامشية',
+    addMarginNote: 'إضافة ملاحظة',
+    editMarginNote: 'تعديل الملاحظة',
+    marginNotePlaceholder: 'اكتب تأملاً شخصياً أو دعاءً أو ملاحظة دراسة في الهامش...',
+    saveNote: 'حفظ الملاحظة',
+    cancel: 'إلغاء',
+    deleteNote: 'حذف الملاحظة',
+    notesTab: 'الملاحظات',
+    emptyNotes: 'ستظهر هنا الآيات المميزة وملاحظاتك الهامشية.',
+    filterAllNotes: 'الكل',
+    exportNotes: 'تصدير نسخة',
+    importNotes: 'استيراد',
+    importSuccess: 'تم استيراد الملاحظات بنجاح.',
+    importError: 'تعذر استيراد الملف. اختر ملف نسخ احتياطي JSON صالحاً من ResuBiblia.',
   },
   zh: {
     title: 'ResuBiblia',
@@ -793,5 +893,25 @@ export const translations: Record<BibleLanguage, Translations> = {
     enableDarkMode: '启用深色模式',
     enableLightMode: '启用浅色模式',
     invalidReference: '请输入有效的章和节编号（最多 20 节范围）。',
+    highlightLabel: '高亮墨色',
+    highlightGold: '古金',
+    highlightCrimson: '绯红',
+    highlightOlive: '橄榄',
+    highlightSapphire: '群青',
+    clearHighlight: '清除高亮',
+    marginNoteTitle: '页边笔记',
+    addMarginNote: '写页边笔记',
+    editMarginNote: '编辑笔记',
+    marginNotePlaceholder: '在页边写下你的灵修感悟、祷告或研经随笔……',
+    saveNote: '保存笔记',
+    cancel: '取消',
+    deleteNote: '删除笔记',
+    notesTab: '笔记',
+    emptyNotes: '你高亮标记的经文与页边笔记都会显示在这里。',
+    filterAllNotes: '全部',
+    exportNotes: '导出备份',
+    importNotes: '导入',
+    importSuccess: '笔记导入成功。',
+    importError: '无法导入该文件，请选择有效的 ResuBiblia JSON 备份。',
   },
 };
