@@ -194,3 +194,323 @@ html.dark .codex-dropcap::first-letter {
 .codex-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(166, 130, 77, 0.6);
 }
+
+/* Animación física orgánica de pasar hoja sobre el lomo central del libro */
+.codex-flip-stage {
+  perspective: 2400px;
+  perspective-origin: 50% 48%;
+}
+
+.codex-flip-leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 50%;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+.codex-flip-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 0 10px 10px 0;
+  overflow: hidden;
+}
+
+.codex-flip-face-front {
+  background:
+    linear-gradient(
+      to right,
+      rgba(78, 54, 30, 0.24) 0%,
+      rgba(140, 104, 58, 0.08) 6%,
+      rgba(255, 250, 238, 0.95) 26%,
+      rgba(247, 237, 214, 0.97) 72%,
+      rgba(229, 211, 177, 0.96) 94%,
+      rgba(176, 145, 96, 0.55) 100%
+    );
+  box-shadow:
+    inset 14px 0 26px rgba(58, 38, 18, 0.18),
+    inset -6px 0 14px rgba(255, 252, 244, 0.65),
+    12px 6px 32px rgba(28, 16, 6, 0.26);
+}
+
+.codex-flip-face-back {
+  transform: rotateY(180deg);
+  border-radius: 10px 0 0 10px;
+  background:
+    linear-gradient(
+      to left,
+      rgba(78, 54, 30, 0.24) 0%,
+      rgba(140, 104, 58, 0.08) 6%,
+      rgba(250, 242, 224, 0.96) 28%,
+      rgba(242, 229, 203, 0.97) 76%,
+      rgba(224, 205, 170, 0.95) 95%,
+      rgba(168, 138, 92, 0.45) 100%
+    );
+  box-shadow:
+    inset -14px 0 26px rgba(58, 38, 18, 0.18),
+    inset 6px 0 14px rgba(255, 252, 244, 0.5),
+    -12px 6px 32px rgba(28, 16, 6, 0.26);
+}
+
+/* Líneas editoriales ultra sutiles impresas en la hoja que gira */
+.codex-flip-face::after {
+  content: "";
+  position: absolute;
+  inset: 14% 12% 16% 12%;
+  opacity: 0.22;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(130, 96, 52, 0.28) 0px,
+    rgba(130, 96, 52, 0.28) 1px,
+    transparent 1px,
+    transparent 24px
+  );
+  mask-image: linear-gradient(to bottom, transparent 0%, black 12%, black 88%, transparent 100%);
+}
+
+html.dark .codex-flip-face-front {
+  background:
+    linear-gradient(
+      to right,
+      rgba(0, 0, 0, 0.65) 0%,
+      rgba(20, 14, 9, 0.88) 7%,
+      rgba(36, 28, 21, 0.97) 30%,
+      rgba(44, 34, 25, 0.98) 74%,
+      rgba(62, 47, 32, 0.94) 95%,
+      rgba(140, 108, 60, 0.35) 100%
+    );
+  box-shadow:
+    inset 16px 0 30px rgba(0, 0, 0, 0.55),
+    inset -6px 0 14px rgba(212, 168, 83, 0.12),
+    16px 8px 40px rgba(0, 0, 0, 0.68);
+}
+
+html.dark .codex-flip-face-back {
+  background:
+    linear-gradient(
+      to left,
+      rgba(0, 0, 0, 0.65) 0%,
+      rgba(20, 14, 9, 0.88) 7%,
+      rgba(33, 25, 18, 0.97) 30%,
+      rgba(40, 31, 23, 0.98) 74%,
+      rgba(56, 42, 29, 0.94) 95%,
+      rgba(140, 108, 60, 0.3) 100%
+    );
+  box-shadow:
+    inset -16px 0 30px rgba(0, 0, 0, 0.55),
+    inset 6px 0 14px rgba(212, 168, 83, 0.1),
+    -16px 8px 40px rgba(0, 0, 0, 0.68);
+}
+
+html.dark .codex-flip-face::after {
+  opacity: 0.16;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(212, 168, 83, 0.32) 0px,
+    rgba(212, 168, 83, 0.32) 1px,
+    transparent 1px,
+    transparent 24px
+  );
+}
+
+/* Brillo de curvatura del papel deslizándose sobre la hoja */
+.codex-flip-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    rgba(255, 252, 240, 0.32) 48%,
+    rgba(255, 250, 235, 0.08) 62%,
+    transparent 80%
+  );
+}
+
+html.dark .codex-flip-sheen {
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    rgba(231, 201, 133, 0.16) 48%,
+    rgba(212, 168, 83, 0.04) 62%,
+    transparent 80%
+  );
+}
+
+/* Sombra proyectada sobre el libro abierto debajo de la hoja que pasa */
+.codex-flip-cast-shadow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+@keyframes codex-leaf-next {
+  0% {
+    opacity: 0;
+    transform: rotateY(-2deg) skewY(0deg) scaleY(1);
+  }
+  10% {
+    opacity: 0.98;
+    transform: rotateY(-16deg) skewY(-1.8deg) scaleY(0.992);
+  }
+  48% {
+    opacity: 1;
+    transform: rotateY(-88deg) skewY(-3.6deg) scaleY(0.968);
+  }
+  84% {
+    opacity: 0.95;
+    transform: rotateY(-162deg) skewY(-1.2deg) scaleY(0.992);
+  }
+  100% {
+    opacity: 0;
+    transform: rotateY(-180deg) skewY(0deg) scaleY(1);
+  }
+}
+
+@keyframes codex-leaf-prev {
+  0% {
+    opacity: 0;
+    transform: rotateY(-178deg) skewY(0deg) scaleY(1);
+  }
+  10% {
+    opacity: 0.98;
+    transform: rotateY(-164deg) skewY(1.8deg) scaleY(0.992);
+  }
+  48% {
+    opacity: 1;
+    transform: rotateY(-92deg) skewY(3.6deg) scaleY(0.968);
+  }
+  84% {
+    opacity: 0.95;
+    transform: rotateY(-18deg) skewY(1.2deg) scaleY(0.992);
+  }
+  100% {
+    opacity: 0;
+    transform: rotateY(0deg) skewY(0deg) scaleY(1);
+  }
+}
+
+@keyframes codex-shadow-next {
+  0% {
+    opacity: 0;
+    background: linear-gradient(to left, rgba(20, 12, 4, 0.28) 0%, transparent 45%);
+  }
+  48% {
+    opacity: 0.85;
+    background: linear-gradient(
+      to right,
+      transparent 28%,
+      rgba(20, 12, 4, 0.34) 50%,
+      transparent 72%
+    );
+  }
+  100% {
+    opacity: 0;
+    background: linear-gradient(to right, rgba(20, 12, 4, 0.22) 0%, transparent 45%);
+  }
+}
+
+@keyframes codex-shadow-prev {
+  0% {
+    opacity: 0;
+    background: linear-gradient(to right, rgba(20, 12, 4, 0.28) 0%, transparent 45%);
+  }
+  48% {
+    opacity: 0.85;
+    background: linear-gradient(
+      to right,
+      transparent 28%,
+      rgba(20, 12, 4, 0.34) 50%,
+      transparent 72%
+    );
+  }
+  100% {
+    opacity: 0;
+    background: linear-gradient(to left, rgba(20, 12, 4, 0.22) 0%, transparent 45%);
+  }
+}
+
+@keyframes codex-content-settle {
+  0% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* En móvil (1 columna): barrido orgánico con sombra de borde doblado */
+@keyframes codex-mobile-peel-next {
+  0% {
+    opacity: 0.92;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+  }
+  50% {
+    opacity: 0.88;
+    clip-path: polygon(0 0, 58% 0, 42% 100%, 0 100%);
+  }
+  100% {
+    opacity: 0;
+    clip-path: polygon(0 0, 0 0, 0 100%, 0 100%);
+  }
+}
+
+@keyframes codex-mobile-peel-prev {
+  0% {
+    opacity: 0.92;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+  }
+  50% {
+    opacity: 0.88;
+    clip-path: polygon(42% 0, 100% 0, 100% 100%, 58% 100%);
+  }
+  100% {
+    opacity: 0;
+    clip-path: polygon(100% 0, 100% 0, 100% 100%, 100% 100%);
+  }
+}
+
+.codex-leaf-next {
+  animation: codex-leaf-next 680ms cubic-bezier(0.37, 0.06, 0.25, 1) forwards;
+}
+
+.codex-leaf-prev {
+  animation: codex-leaf-prev 680ms cubic-bezier(0.37, 0.06, 0.25, 1) forwards;
+}
+
+.codex-shadow-next {
+  animation: codex-shadow-next 680ms ease-in-out forwards;
+}
+
+.codex-shadow-prev {
+  animation: codex-shadow-prev 680ms ease-in-out forwards;
+}
+
+.codex-content-settle {
+  animation: codex-content-settle 420ms ease-out both;
+}
+
+.codex-mobile-peel-next {
+  animation: codex-mobile-peel-next 520ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+.codex-mobile-peel-prev {
+  animation: codex-mobile-peel-prev 520ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .codex-leaf-next,
+  .codex-leaf-prev,
+  .codex-shadow-next,
+  .codex-shadow-prev,
+  .codex-content-settle,
+  .codex-mobile-peel-next,
+  .codex-mobile-peel-prev {
+    animation: none;
+    display: none;
+  }
+}

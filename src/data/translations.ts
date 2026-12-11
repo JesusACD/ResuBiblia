@@ -101,6 +101,9 @@ export interface Translations {
   clearHistory: string;
   previousVerse: string;
   nextVerse: string;
+  previousChapter: string;
+  nextChapter: string;
+  pageTurnShortcutHint: string;
   viewChapter: string;
   hideChapter: string;
   loadingChapter: string;
@@ -275,6 +278,9 @@ export const translations: Record<BibleLanguage, Translations> = {
     clearHistory: 'Clear',
     previousVerse: 'Previous',
     nextVerse: 'Next',
+    previousChapter: 'Prev ch.',
+    nextChapter: 'Next ch.',
+    pageTurnShortcutHint: '← / → or swipe',
     viewChapter: 'Full chapter',
     hideChapter: 'Hide chapter',
     loadingChapter: 'Loading full chapter...',
@@ -452,6 +458,9 @@ export const translations: Record<BibleLanguage, Translations> = {
     clearHistory: 'Limpiar',
     previousVerse: 'Anterior',
     nextVerse: 'Siguiente',
+    previousChapter: 'Cap. anterior',
+    nextChapter: 'Cap. siguiente',
+    pageTurnShortcutHint: '← / → o desliza',
     viewChapter: 'Capítulo completo',
     hideChapter: 'Ocultar capítulo',
     loadingChapter: 'Cargando capítulo completo...',
@@ -629,6 +638,9 @@ export const translations: Record<BibleLanguage, Translations> = {
     clearHistory: 'Limpar',
     previousVerse: 'Anterior',
     nextVerse: 'Próximo',
+    previousChapter: 'Cap. anterior',
+    nextChapter: 'Próx. cap.',
+    pageTurnShortcutHint: '← / → ou deslize',
     viewChapter: 'Capítulo completo',
     hideChapter: 'Ocultar capítulo',
     loadingChapter: 'Carregando capítulo completo...',
@@ -806,6 +818,9 @@ export const translations: Record<BibleLanguage, Translations> = {
     clearHistory: 'مسح',
     previousVerse: 'السابقة',
     nextVerse: 'التالية',
+    previousChapter: 'الإصحاح السابق',
+    nextChapter: 'الإصحاح التالي',
+    pageTurnShortcutHint: '← / → أو اسحب',
     viewChapter: 'الإصحاح الكامل',
     hideChapter: 'إخفاء الإصحاح',
     loadingChapter: 'جاري تحميل الإصحاح الكامل...',
@@ -983,6 +998,9 @@ export const translations: Record<BibleLanguage, Translations> = {
     clearHistory: '清空',
     previousVerse: '上一节',
     nextVerse: '下一节',
+    previousChapter: '上一章',
+    nextChapter: '下一章',
+    pageTurnShortcutHint: '← / → 或滑动翻页',
     viewChapter: '完整章节',
     hideChapter: '收起章节',
     loadingChapter: '正在加载完整章节...',

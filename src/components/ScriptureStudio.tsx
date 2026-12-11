@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { BibleChapter, BibleLanguage, BibleVerse } from '../types/bible';
 import { fetchChapter, fetchVerse } from '../services/bibleApi';
+import { bibleBooksById } from '../data/books';
 import { getBookName } from '../data/bookTranslations';
 import {
   bibleVersionsByLanguage,
@@ -172,14 +173,36 @@ export function ScriptureStudio({
   const chapterAbortRef = React.useRef<AbortController | null>(null);
   const compareAbortRef = React.useRef<AbortController | null>(null);
   const activeChapterVerseRef = React.useRef<HTMLButtonElement | null>(null);
+  const touchStartRef = React.useRef<{ x: number; y: number; time: number } | null>(null);
+  const turnTimerRef = React.useRef<number | null>(null);
+  const lastManualTurnAtRef = React.useRef<number>(0);
+  const prevVerseLocRef = React.useRef<{
+    bookId: string;
+    chapter: number;
+    verse: number;
+  } | null>(null);
+
+  const [turnAnim, setTurnAnim] = React.useState<{
+    direction: 'next' | 'prev' | null;
+    nonce: number;
+  }>({ direction: null, nonce: 0 });
 
   const speech = useSpeechReader(language);
   const t = translations[language];
   const displayBookName = getBookName(verse.bookId, language);
   const rangeLabel = formatVerseRefRange(verse.verse, verse.endVerse);
   const lastVerseInSelection = verse.endVerse ?? verse.verse;
-  const canGoPrevious = verse.verse > 1;
-  const canGoNext = verse.totalVerses > 0 && lastVerseInSelection < verse.totalVerses;
+  const totalBookChapters = bibleBooksById[verse.bookId]?.chapters ?? verse.chapter;
+
+  const canGoPrevious =
+    readingTab === 'chapter'
+      ? verse.chapter > 1
+      : verse.verse > 1 || verse.chapter > 1;
+  const canGoNext =
+    readingTab === 'chapter'
+      ? verse.chapter < totalBookChapters
+      : (verse.totalVerses > 0 && lastVerseInSelection < verse.totalVerses) ||
+        verse.chapter < totalBookChapters;
 
   const versionsForLanguage = bibleVersionsByLanguage[language];
   const neuralVoices = neuralVoicesByLanguage[language];
@@ -198,6 +221,206 @@ export function ScriptureStudio({
     verse.endVerse
   );
   const currentAnnotation = annotations[currentAnnotationKey];
+
+  const triggerPageTurn = React.useCallback((dir: 'next' | 'prev') => {
+    if (turnTimerRef.current !== null) {
+      window.clearTimeout(turnTimerRef.current);
+    }
+    setTurnAnim((state) => ({ direction: dir, nonce: state.nonce + 1 }));
+    turnTimerRef.current = window.setTimeout(() => {
+      setTurnAnim((state) => ({ ...state, direction: null }));
+      turnTimerRef.current = null;
+    }, 720);
+  }, []);
+
+  React.useEffect(() => {
+    return () => {
+      if (turnTimerRef.current !== null) {
+        window.clearTimeout(turnTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Also trigger turn animation when jumping from search or related passages
+  React.useEffect(() => {
+    const prev = prevVerseLocRef.current;
+    const current = {
+      bookId: verse.bookId,
+      chapter: verse.chapter,
+      verse: verse.verse,
+    };
+
+    if (prev) {
+      const changed =
+        prev.bookId !== current.bookId ||
+        prev.chapter !== current.chapter ||
+        prev.verse !== current.verse;
+
+      if (changed && Date.now() - lastManualTurnAtRef.current > 500) {
+        let dir: 'next' | 'prev' = 'next';
+        if (prev.bookId === current.bookId) {
+          if (current.chapter < prev.chapter) {
+            dir = 'prev';
+          } else if (current.chapter === prev.chapter && current.verse < prev.verse) {
+            dir = 'prev';
+          }
+        }
+        triggerPageTurn(dir);
+      }
+    }
+
+    prevVerseLocRef.current = current;
+  }, [triggerPageTurn, verse.bookId, verse.chapter, verse.verse]);
+
+  const handleTurnPrevious = React.useCallback(() => {
+    if (!canGoPrevious || isVerseLoading) return;
+    lastManualTurnAtRef.current = Date.now();
+    triggerPageTurn('prev');
+    if (readingTab === 'chapter') {
+      onOpenReference({
+        bookId: verse.bookId,
+        chapter: verse.chapter - 1,
+        verse: 1,
+      });
+      return;
+    }
+    if (verse.verse > 1) {
+      onNavigateVerse(verse.verse - 1);
+    } else if (verse.chapter > 1) {
+      onOpenReference({
+        bookId: verse.bookId,
+        chapter: verse.chapter - 1,
+        verse: 1,
+      });
+    }
+  }, [
+    canGoPrevious,
+    isVerseLoading,
+    onNavigateVerse,
+    onOpenReference,
+    readingTab,
+    triggerPageTurn,
+    verse.bookId,
+    verse.chapter,
+    verse.verse,
+  ]);
+
+  const handleTurnNext = React.useCallback(() => {
+    if (!canGoNext || isVerseLoading) return;
+    lastManualTurnAtRef.current = Date.now();
+    triggerPageTurn('next');
+    if (readingTab === 'chapter') {
+      onOpenReference({
+        bookId: verse.bookId,
+        chapter: verse.chapter + 1,
+        verse: 1,
+      });
+      return;
+    }
+    if (verse.totalVerses > 0 && lastVerseInSelection < verse.totalVerses) {
+      onNavigateVerse(lastVerseInSelection + 1);
+    } else if (verse.chapter < totalBookChapters) {
+      onOpenReference({
+        bookId: verse.bookId,
+        chapter: verse.chapter + 1,
+        verse: 1,
+      });
+    }
+  }, [
+    canGoNext,
+    isVerseLoading,
+    lastVerseInSelection,
+    onNavigateVerse,
+    onOpenReference,
+    readingTab,
+    totalBookChapters,
+    triggerPageTurn,
+    verse.bookId,
+    verse.chapter,
+    verse.totalVerses,
+  ]);
+
+  // Keyboard shortcuts: Left / Right arrow keys to turn pages
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (showImageModal || isEditingNote) return;
+
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (document.querySelector('[role="dialog"]')) {
+        return;
+      }
+
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+
+      const isRtl = language === 'ar' || document.documentElement.dir === 'rtl';
+      const isNextKey = isRtl ? e.key === 'ArrowLeft' : e.key === 'ArrowRight';
+
+      if (isNextKey && canGoNext) {
+        e.preventDefault();
+        handleTurnNext();
+      } else if (!isNextKey && canGoPrevious) {
+        e.preventDefault();
+        handleTurnPrevious();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    canGoNext,
+    canGoPrevious,
+    handleTurnNext,
+    handleTurnPrevious,
+    isEditingNote,
+    language,
+    showImageModal,
+  ]);
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
+    if (e.touches.length !== 1) return;
+    touchStartRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+      time: Date.now(),
+    };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start || e.changedTouches.length !== 1) return;
+
+    const selectedText = window.getSelection()?.toString().trim();
+    if (selectedText) return;
+
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    const dt = Date.now() - start.time;
+
+    if (dt > 650 || Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.4) {
+      return;
+    }
+
+    const isRtl = language === 'ar' || document.documentElement.dir === 'rtl';
+    const swipedNext = isRtl ? dx > 0 : dx < 0;
+
+    if (swipedNext) {
+      handleTurnNext();
+    } else {
+      handleTurnPrevious();
+    }
+  };
 
   const highlightColorLabels: Record<HighlightColor, string> = {
     gold: t.highlightGold,
@@ -537,6 +760,33 @@ export function ScriptureStudio({
 
       {/* Bloque físico de páginas abiertas (2 hojas + lomo central) */}
       <div className="codex-pages-block rounded-md overflow-x-clip grid grid-cols-1 lg:grid-cols-2 relative min-h-[640px]">
+        {/* Hoja física girando en 3D sobre el lomo central del libro abierto (escritorio) */}
+        {turnAnim.direction && turnAnim.nonce > 0 && (
+          <div
+            key={`book-flip-${turnAnim.nonce}`}
+            aria-hidden="true"
+            className="hidden lg:block pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-md codex-flip-stage"
+          >
+            <div
+              className={`codex-flip-cast-shadow ${
+                turnAnim.direction === 'next' ? 'codex-shadow-next' : 'codex-shadow-prev'
+              }`}
+            />
+            <div
+              className={`codex-flip-leaf ${
+                turnAnim.direction === 'next' ? 'codex-leaf-next' : 'codex-leaf-prev'
+              }`}
+            >
+              <div className="codex-flip-face codex-flip-face-front">
+                <div className="codex-flip-sheen" />
+              </div>
+              <div className="codex-flip-face codex-flip-face-back">
+                <div className="codex-flip-sheen" />
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Cinta marcapáginas carmesí colgando del lomo central (clic para guardar favorito) */}
         <button
           type="button"
@@ -557,7 +807,23 @@ export function ScriptureStudio({
         </button>
 
         {/* PÁGINA IZQUIERDA: LA SAGRADA ESCRITURA */}
-        <article className="codex-page-left rounded-t-md lg:rounded-t-none lg:rounded-s-md p-6 sm:p-7 lg:px-9 lg:py-7">
+        <article
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          className="codex-page-left relative rounded-t-md lg:rounded-t-none lg:rounded-s-md p-6 sm:p-7 lg:px-9 lg:py-7 touch-pan-y"
+        >
+          {/* Barrido diagonal de hoja para móvil (1 columna) */}
+          {turnAnim.direction && turnAnim.nonce > 0 && (
+            <div
+              key={`mobile-flip-${turnAnim.nonce}`}
+              aria-hidden="true"
+              className={`lg:hidden pointer-events-none absolute inset-0 z-30 rounded-t-md codex-flip-face-front ${
+                turnAnim.direction === 'next'
+                  ? 'codex-mobile-peel-next'
+                  : 'codex-mobile-peel-prev'
+              }`}
+            />
+          )}
           <div className="flex flex-col gap-4 lg:sticky lg:top-20">
             <div className="space-y-4">
               {/* Encabezado clásico de hoja bíblica */}
@@ -705,6 +971,10 @@ export function ScriptureStudio({
 
             {/* CUERPO SAGRADO DE LA PÁGINA IZQUIERDA */}
             <div>
+              <div
+                key={`${readingTab}-${verse.bookId}-${verse.chapter}-${verse.verse}`}
+                className={turnAnim.nonce > 0 ? 'codex-content-settle' : undefined}
+              >
               {readingTab === 'passage' && (
                 <div className="py-4 sm:py-6 space-y-5">
                   {/* Título monumental de la cita */}
@@ -1043,6 +1313,7 @@ export function ScriptureStudio({
                   </div>
                 </div>
               )}
+              </div>
             </div>
           </div>
 
@@ -1202,27 +1473,35 @@ export function ScriptureStudio({
               <button
                 type="button"
                 disabled={!canGoPrevious || isVerseLoading}
-                onClick={() => onNavigateVerse(verse.verse - 1)}
+                onClick={handleTurnPrevious}
                 className="inline-flex items-center gap-1 font-display text-xs font-semibold uppercase tracking-[0.12em] text-[#6d5230] dark:text-[#d4a853] hover:text-[#8b2626] dark:hover:text-[#f4d483] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
               >
                 <ChevronLeft className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
-                <span>{t.previousVerse}</span>
+                <span>
+                  {readingTab === 'chapter' ? t.previousChapter : t.previousVerse}
+                </span>
               </button>
 
-              <span className="font-display text-[11px] tracking-[0.18em] tabular-nums text-[#8a704d] dark:text-[#8c7556]">
-                {readingTab === 'chapter' && playingChapterVerseNumber !== null
-                  ? playingChapterVerseNumber
-                  : rangeLabel}{' '}
-                / {verse.totalVerses}
-              </span>
+              <div className="text-center leading-tight">
+                <span className="block font-display text-[11px] tracking-[0.18em] tabular-nums text-[#8a704d] dark:text-[#8c7556]">
+                  {readingTab === 'chapter'
+                    ? `${t.chapter} ${verse.chapter} / ${totalBookChapters}`
+                    : `${rangeLabel} / ${verse.totalVerses}`}
+                </span>
+                <span className="hidden sm:block font-scripture italic text-[11px] text-[#9b805c] dark:text-[#786349]">
+                  {t.pageTurnShortcutHint}
+                </span>
+              </div>
 
               <button
                 type="button"
                 disabled={!canGoNext || isVerseLoading}
-                onClick={() => onNavigateVerse(lastVerseInSelection + 1)}
+                onClick={handleTurnNext}
                 className="inline-flex items-center gap-1 font-display text-xs font-semibold uppercase tracking-[0.12em] text-[#6d5230] dark:text-[#d4a853] hover:text-[#8b2626] dark:hover:text-[#f4d483] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
               >
-                <span>{t.nextVerse}</span>
+                <span>
+                  {readingTab === 'chapter' ? t.nextChapter : t.nextVerse}
+                </span>
                 <ChevronRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
               </button>
             </div>
