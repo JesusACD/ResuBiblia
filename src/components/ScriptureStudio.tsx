@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  ArrowRight,
   Bookmark,
   BookOpen,
   BookText,
@@ -24,6 +25,7 @@ import { BibleChapter, BibleLanguage, BibleVerse } from '../types/bible';
 import { fetchChapter, fetchVerse } from '../services/bibleApi';
 import { bibleBooksById } from '../data/books';
 import { getBookName } from '../data/bookTranslations';
+import { ReadingPlan, ReadingPlanDay } from '../data/readingPlans';
 import {
   bibleVersionsByLanguage,
   findVersionWithLanguage,
@@ -56,12 +58,23 @@ import { EraGuidePanel } from './EraGuidePanel';
 
 type ReadingTab = 'passage' | 'chapter' | 'compare';
 
+export interface ActivePlanContext {
+  plan: ReadingPlan;
+  dayEntry: ReadingPlanDay;
+  isCompleted: boolean;
+  nextDayEntry: ReadingPlanDay | null;
+  completedCount: number;
+  totalDays: number;
+}
+
 interface ScriptureStudioProps {
   verse: BibleVerse;
   language: BibleLanguage;
   isFavorite: boolean;
   isVerseLoading: boolean;
   annotations: AnnotationsMap;
+  preferredTab?: { tab: 'passage' | 'chapter'; nonce: number } | null;
+  activePlanContext?: ActivePlanContext | null;
   onToggleFavorite: (verse: BibleVerse) => void;
   onNavigateVerse: (nextVerse: number) => void;
   onOpenReference: (ref: {
@@ -72,6 +85,8 @@ interface ScriptureStudioProps {
   }) => void;
   onChangeVersion: (nextTranslationId: string) => void;
   onUpdateAnnotation: (input: UpsertAnnotationInput) => void;
+  onTogglePlanDay?: (plan: ReadingPlan, dayNumber: number) => void;
+  onOpenPlanDay?: (plan: ReadingPlan, dayNumber?: number) => void;
 }
 
 function PassageText({
@@ -141,13 +156,25 @@ export function ScriptureStudio({
   isFavorite,
   isVerseLoading,
   annotations,
+  preferredTab,
+  activePlanContext,
   onToggleFavorite,
   onNavigateVerse,
   onOpenReference,
   onChangeVersion,
   onUpdateAnnotation,
+  onTogglePlanDay,
+  onOpenPlanDay,
 }: ScriptureStudioProps) {
-  const [readingTab, setReadingTab] = React.useState<ReadingTab>('passage');
+  const [readingTab, setReadingTab] = React.useState<ReadingTab>(
+    () => preferredTab?.tab ?? 'passage'
+  );
+
+  React.useEffect(() => {
+    if (preferredTab) {
+      setReadingTab(preferredTab.tab);
+    }
+  }, [preferredTab]);
   const [fontSize, setFontSize] = React.useState<ReadingFontSize>(() =>
     loadReadingFontSize()
   );
@@ -968,6 +995,72 @@ export function ScriptureStudio({
                 <span>{t.tabCompare}</span>
               </button>
             </div>
+
+            {/* Marcapáginas discreto del plan de lectura activo */}
+            {activePlanContext && onTogglePlanDay && (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-md border border-[#c7a978]/75 dark:border-[#d4a853]/30 bg-[#f4e8ce]/70 dark:bg-[#17120d]/90">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Bookmark
+                    className="w-3.5 h-3.5 shrink-0 fill-current text-[#8b2626] dark:text-[#d4a853]"
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0 leading-tight">
+                    <span className="block font-display text-[10px] font-semibold uppercase tracking-[0.1em] text-[#291e14] dark:text-[#f2e6d0] truncate">
+                      {activePlanContext.plan.title[language]} ·{' '}
+                      {language === 'zh'
+                        ? `${t.planDayLabel} ${activePlanContext.dayEntry.day} ${t.planDaysUnit}`
+                        : `${t.planDayLabel} ${activePlanContext.dayEntry.day}`}
+                      /{activePlanContext.totalDays}
+                    </span>
+                    <span className="block font-scripture italic text-xs text-[#6d5230] dark:text-[#b59c78] truncate">
+                      {activePlanContext.dayEntry.focus[language]}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="inline-flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onTogglePlanDay(
+                        activePlanContext.plan,
+                        activePlanContext.dayEntry.day
+                      )
+                    }
+                    aria-pressed={activePlanContext.isCompleted}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded font-display text-[10px] font-semibold uppercase tracking-[0.08em] border transition-colors ${
+                      activePlanContext.isCompleted
+                        ? 'bg-[#5d7d47] border-[#5d7d47] text-white dark:bg-[#7ea664] dark:border-[#7ea664] dark:text-[#15100c]'
+                        : 'bg-[#8b2626] border-[#8b2626] text-[#fbf5e8] hover:bg-[#6e1c1c] dark:bg-[#b88835] dark:border-[#b88835] dark:text-[#19110a] dark:hover:bg-[#d4a853]'
+                    }`}
+                  >
+                    <Check className="w-3 h-3" aria-hidden="true" />
+                    <span>
+                      {activePlanContext.isCompleted ? t.planMarkedDone : t.planMarkDone}
+                    </span>
+                  </button>
+
+                  {activePlanContext.isCompleted &&
+                    activePlanContext.nextDayEntry &&
+                    onOpenPlanDay && (
+                      <button
+                        type="button"
+                        disabled={isVerseLoading}
+                        onClick={() =>
+                          onOpenPlanDay(
+                            activePlanContext.plan,
+                            activePlanContext.nextDayEntry!.day
+                          )
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded font-display text-[10px] font-semibold uppercase tracking-[0.08em] border border-[#c7a978] dark:border-[#d4a853]/40 bg-[#fffdf7]/80 dark:bg-[#221a13] text-[#6d5230] dark:text-[#e7c985] hover:border-[#8b2626] dark:hover:border-[#d4a853] transition-colors"
+                      >
+                        <span>{t.planNextDay}</span>
+                        <ArrowRight className="w-3 h-3 rtl:rotate-180" aria-hidden="true" />
+                      </button>
+                    )}
+                </div>
+              </div>
+            )}
 
             {/* CUERPO SAGRADO DE LA PÁGINA IZQUIERDA */}
             <div>

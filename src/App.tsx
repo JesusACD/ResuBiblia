@@ -7,7 +7,9 @@ import { SavedVersesPanel } from './components/SavedVersesPanel';
 import { DailyVerseCard } from './components/DailyVerseCard';
 import { LibraryDrawer } from './components/LibraryDrawer';
 import { TopicExplorerPanel } from './components/TopicExplorerPanel';
+import { ReadingPlansPanel } from './components/ReadingPlansPanel';
 import { TopicPassage } from './data/lifeTopics';
+import { READING_PLANS_BY_ID, ReadingPlan } from './data/readingPlans';
 import { ApiError, fetchVerse } from './services/bibleApi';
 import { BibleLanguage, BibleVerse, SearchFormData } from './types/bible';
 import { getDefaultBibleVersion, resolveBibleVersion } from './data/bibleVersions';
@@ -30,6 +32,15 @@ import {
   upsertAnnotation,
   VerseAnnotation,
 } from './utils/annotations';
+import {
+  activatePlanAtDay,
+  getPlanBookmarkInfo,
+  loadReadingPlanState,
+  ReadingPlansState,
+  resetPlanProgress,
+  saveReadingPlanState,
+  togglePlanDayCompleted,
+} from './utils/readingPlanProgress';
 
 const LANGUAGE_STORAGE_KEY = 'resubiblia-language';
 const SUPPORTED_LANGUAGES: BibleLanguage[] = ['es', 'en', 'pt', 'ar', 'zh'];
@@ -59,6 +70,13 @@ function App() {
   const [favorites, setFavorites] = React.useState<SavedVerseItem[]>(() => loadFavorites());
   const [history, setHistory] = React.useState<SavedVerseItem[]>(() => loadHistory());
   const [annotations, setAnnotations] = React.useState<AnnotationsMap>(() => loadAnnotations());
+  const [readingPlansState, setReadingPlansState] = React.useState<ReadingPlansState>(() =>
+    loadReadingPlanState()
+  );
+  const [preferredTab, setPreferredTab] = React.useState<{
+    tab: 'passage' | 'chapter';
+    nonce: number;
+  } | null>(null);
   const [showLibrary, setShowLibrary] = React.useState(false);
 
   const lastQueryRef = React.useRef<{
@@ -376,6 +394,46 @@ function App() {
     );
   };
 
+  const handleOpenPlanDay = (plan: ReadingPlan, dayNumber?: number) => {
+    const { nextState, targetDay } = activatePlanAtDay(
+      readingPlansState,
+      plan,
+      dayNumber
+    );
+    setReadingPlansState(nextState);
+    saveReadingPlanState(nextState);
+    setPreferredTab((prev) => ({ tab: 'chapter', nonce: (prev?.nonce ?? 0) + 1 }));
+
+    const targetVersionId =
+      verse?.translationId && resolveBibleVersion(language, verse.translationId)
+        ? verse.translationId
+        : getDefaultBibleVersion(language).id;
+
+    void executeFetch(
+      targetDay.bookId,
+      targetDay.chapter,
+      targetDay.verse ?? 1,
+      language,
+      targetVersionId
+    );
+  };
+
+  const handleTogglePlanDay = (plan: ReadingPlan, dayNumber: number) => {
+    setReadingPlansState((prev) => {
+      const next = togglePlanDayCompleted(prev, plan, dayNumber);
+      saveReadingPlanState(next);
+      return next;
+    });
+  };
+
+  const handleResetPlan = (planId: string) => {
+    setReadingPlansState((prev) => {
+      const next = resetPlanProgress(prev, planId);
+      saveReadingPlanState(next);
+      return next;
+    });
+  };
+
   const handleSelectSaved = (item: SavedVerseItem) => {
     const versionForCurrentLang = resolveBibleVersion(language, item.translationId)?.id;
     void executeFetch(
@@ -422,6 +480,30 @@ function App() {
     : false;
   const totalSavedCount = favorites.length + Object.keys(annotations).length;
 
+  const activePlanContext = React.useMemo(() => {
+    if (!verse || !readingPlansState.activePlanId) return null;
+    const plan = READING_PLANS_BY_ID[readingPlansState.activePlanId];
+    if (!plan) return null;
+    const matchedDay = plan.days.find(
+      (entry) => entry.bookId === verse.bookId && entry.chapter === verse.chapter
+    );
+    if (!matchedDay) return null;
+
+    const info = getPlanBookmarkInfo(readingPlansState, plan);
+    const isCompleted = info.completedDays.includes(matchedDay.day);
+    const nextDayEntry =
+      plan.days.find((entry) => entry.day === matchedDay.day + 1) ?? null;
+
+    return {
+      plan,
+      dayEntry: matchedDay,
+      isCompleted,
+      nextDayEntry,
+      completedCount: info.completedCount,
+      totalDays: info.totalDays,
+    };
+  }, [readingPlansState, verse]);
+
   return (
     <div className="min-h-screen codex-desk text-[#291e14] dark:text-[#efe3cf] transition-colors duration-300">
       <TopBar
@@ -451,11 +533,15 @@ function App() {
               isFavorite={isCurrentFavorite}
               isVerseLoading={isLoading}
               annotations={annotations}
+              preferredTab={preferredTab}
+              activePlanContext={activePlanContext}
               onToggleFavorite={handleToggleFavorite}
               onNavigateVerse={handleNavigateVerse}
               onOpenReference={handleOpenReference}
               onChangeVersion={handleChangeVersion}
               onUpdateAnnotation={handleUpdateAnnotation}
+              onTogglePlanDay={handleTogglePlanDay}
+              onOpenPlanDay={handleOpenPlanDay}
             />
           </div>
         ) : (
@@ -487,6 +573,15 @@ function App() {
               isLoading={isLoading}
               language={language}
               activeVerse={verse}
+            />
+
+            <ReadingPlansPanel
+              language={language}
+              planState={readingPlansState}
+              isLoading={isLoading}
+              onOpenPlanDay={handleOpenPlanDay}
+              onToggleDay={handleTogglePlanDay}
+              onResetPlan={handleResetPlan}
             />
 
             <TopicExplorerPanel

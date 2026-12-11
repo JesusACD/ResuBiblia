@@ -174,6 +174,21 @@ export interface Translations {
   installApp: string;
   installAppTitle: string;
   offlineBanner: string;
+  readingPlansTitle: string;
+  readingPlansSubtitle: string;
+  planTodayLabel: string;
+  planOpenToday: string;
+  planStart: string;
+  planContinue: string;
+  planCompleted: string;
+  planReset: string;
+  planDaysUnit: string;
+  planDayLabel: string;
+  planShowDays: string;
+  planHideDays: string;
+  planMarkDone: string;
+  planMarkedDone: string;
+  planNextDay: string;
 }
 
 export const translations: Record<BibleLanguage, Translations> = {
@@ -359,6 +374,21 @@ export const translations: Record<BibleLanguage, Translations> = {
     installApp: 'Install',
     installAppTitle: 'Install ResuBiblia as an app',
     offlineBanner: 'Offline mode · You can still read your cached verses, favorites, notes, and saved study summaries.',
+    readingPlansTitle: 'Guided Reading Plans',
+    readingPlansSubtitle: 'Short reading journeys with a bookmark that remembers your exact chapter',
+    planTodayLabel: 'Today’s bookmark',
+    planOpenToday: 'Open today’s reading',
+    planStart: 'Start plan',
+    planContinue: 'Continue',
+    planCompleted: 'Completed',
+    planReset: 'Restart',
+    planDaysUnit: 'days',
+    planDayLabel: 'Day',
+    planShowDays: 'View days',
+    planHideDays: 'Hide days',
+    planMarkDone: 'Mark day as read',
+    planMarkedDone: 'Day read',
+    planNextDay: 'Next day',
   },
   es: {
     title: 'ResuBiblia',
@@ -542,6 +572,21 @@ export const translations: Record<BibleLanguage, Translations> = {
     installApp: 'Instalar',
     installAppTitle: 'Instalar ResuBiblia como aplicación',
     offlineBanner: 'Modo sin conexión · Puedes seguir leyendo tus versículos, favoritos, notas y resúmenes guardados.',
+    readingPlansTitle: 'Planes de lectura con marcapáginas',
+    readingPlansSubtitle: 'Rutas guiadas cortas que recuerdan exactamente en qué capítulo te quedaste',
+    planTodayLabel: 'Tu marcapáginas de hoy',
+    planOpenToday: 'Abrir lectura de hoy',
+    planStart: 'Comenzar plan',
+    planContinue: 'Continuar',
+    planCompleted: 'Completado',
+    planReset: 'Reiniciar',
+    planDaysUnit: 'días',
+    planDayLabel: 'Día',
+    planShowDays: 'Ver días',
+    planHideDays: 'Ocultar días',
+    planMarkDone: 'Marcar día leído',
+    planMarkedDone: 'Día leído',
+    planNextDay: 'Siguiente día',
   },
   pt: {
     title: 'ResuBiblia',
@@ -725,6 +770,21 @@ export const translations: Record<BibleLanguage, Translations> = {
     installApp: 'Instalar',
     installAppTitle: 'Instalar o ResuBiblia como aplicativo',
     offlineBanner: 'Modo offline · Você ainda pode ler seus versículos, favoritos, notas e resumos salvos.',
+    readingPlansTitle: 'Planos de leitura com marcador',
+    readingPlansSubtitle: 'Rotas guiadas curtas que lembram exatamente em qual capítulo você parou',
+    planTodayLabel: 'Seu marcador de hoje',
+    planOpenToday: 'Abrir leitura de hoje',
+    planStart: 'Iniciar plano',
+    planContinue: 'Continuar',
+    planCompleted: 'Concluído',
+    planReset: 'Reiniciar',
+    planDaysUnit: 'dias',
+    planDayLabel: 'Dia',
+    planShowDays: 'Ver dias',
+    planHideDays: 'Ocultar dias',
+    planMarkDone: 'Marcar dia lido',
+    planMarkedDone: 'Dia lido',
+    planNextDay: 'Próximo dia',
   },
   ar: {
     title: 'ريسوبيبليا',
@@ -908,6 +968,21 @@ export const translations: Record<BibleLanguage, Translations> = {
     installApp: 'تثبيت',
     installAppTitle: 'تثبيت ريسوبيبليا كتطبيق',
     offlineBanner: 'وضع عدم الاتصال · يمكنك متابعة قراءة الآيات والمفضلة والملاحظات والملخصات المحفوظة.',
+    readingPlansTitle: 'خطط القراءة مع علامة مرجعية',
+    readingPlansSubtitle: 'مسارات قراءة قصيرة تحفظ تلقائياً الإصحاح الذي توقفت عنده',
+    planTodayLabel: 'قراءة اليوم المحفوظة',
+    planOpenToday: 'فتح قراءة اليوم',
+    planStart: 'بدء الخطة',
+    planContinue: 'متابعة',
+    planCompleted: 'مكتمل',
+    planReset: 'إعادة البدء',
+    planDaysUnit: 'أيام',
+    planDayLabel: 'اليوم',
+    planShowDays: 'عرض الأيام',
+    planHideDays: 'إخفاء الأيام',
+    planMarkDone: 'تحديد كمقروء',
+    planMarkedDone: 'تمت القراءة',
+    planNextDay: 'اليوم التالي',
   },
   zh: {
     title: 'ResuBiblia',
@@ -1090,5 +1165,20 @@ export const translations: Record<BibleLanguage, Translations> = {
     installApp: '安装应用',
     installAppTitle: '将 ResuBiblia 安装到设备',
     offlineBanner: '离线模式 · 仍可阅读已缓存的经文、收藏、页边笔记与研读摘要。',
+    readingPlansTitle: '带书签的读经计划',
+    readingPlansSubtitle: '简短的引导读经路线，自动记住你上次读到的章节',
+    planTodayLabel: '今日书签进度',
+    planOpenToday: '打开今日阅读',
+    planStart: '开始计划',
+    planContinue: '继续阅读',
+    planCompleted: '已完成',
+    planReset: '重新开始',
+    planDaysUnit: '天',
+    planDayLabel: '第',
+    planShowDays: '查看日程',
+    planHideDays: '收起日程',
+    planMarkDone: '标记今日已读',
+    planMarkedDone: '今日已读',
+    planNextDay: '下一天',
   },
 };
