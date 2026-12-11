@@ -24,6 +24,11 @@ export interface Translations {
   copied: string;
   copyAnalysis: string;
   copiedAnalysis: string;
+  compare: string;
+  closeCompare: string;
+  compareWith: string;
+  loadingComparison: string;
+  comparisonError: string;
   share: string;
   linkCopied: string;
   favorite: string;
@@ -80,6 +85,11 @@ export const translations: Record<BibleLanguage, Translations> = {
     copied: 'Copied',
     copyAnalysis: 'Copy analysis',
     copiedAnalysis: 'Analysis copied',
+    compare: 'Compare',
+    closeCompare: 'Close compare',
+    compareWith: 'Compare with',
+    loadingComparison: 'Loading comparison...',
+    comparisonError: 'Could not load this version for comparison.',
     share: 'Share link',
     linkCopied: 'Link copied',
     favorite: 'Save',
@@ -135,6 +145,11 @@ export const translations: Record<BibleLanguage, Translations> = {
     copied: 'Copiado',
     copyAnalysis: 'Copiar análisis',
     copiedAnalysis: 'Análisis copiado',
+    compare: 'Comparar',
+    closeCompare: 'Cerrar comparación',
+    compareWith: 'Comparar con',
+    loadingComparison: 'Cargando versión...',
+    comparisonError: 'No se pudo cargar esta versión para comparar.',
     share: 'Compartir',
     linkCopied: 'Enlace copiado',
     favorite: 'Guardar',
@@ -190,6 +205,11 @@ export const translations: Record<BibleLanguage, Translations> = {
     copied: 'Copiado',
     copyAnalysis: 'Copiar análise',
     copiedAnalysis: 'Análise copiada',
+    compare: 'Comparar',
+    closeCompare: 'Fechar comparação',
+    compareWith: 'Comparar com',
+    loadingComparison: 'Carregando versão...',
+    comparisonError: 'Não foi possível carregar esta versão para comparar.',
     share: 'Compartilhar',
     linkCopied: 'Link copiado',
     favorite: 'Salvar',
@@ -245,6 +265,11 @@ export const translations: Record<BibleLanguage, Translations> = {
     copied: 'تم النسخ',
     copyAnalysis: 'نسخ التحليل',
     copiedAnalysis: 'تم نسخ التحليل',
+    compare: 'مقارنة',
+    closeCompare: 'إغلاق المقارنة',
+    compareWith: 'مقارنة مع',
+    loadingComparison: 'جاري تحميل الترجمة...',
+    comparisonError: 'تعذر تحميل هذه الترجمة للمقارنة.',
     share: 'مشاركة',
     linkCopied: 'تم نسخ الرابط',
     favorite: 'حفظ',
@@ -300,6 +325,11 @@ export const translations: Record<BibleLanguage, Translations> = {
     copied: '已复制',
     copyAnalysis: '复制解析',
     copiedAnalysis: '已复制解析',
+    compare: '对比译本',
+    closeCompare: '关闭对比',
+    compareWith: '对比译本',
+    loadingComparison: '正在加载对比译本...',
+    comparisonError: '无法加载该译本进行对比。',
     share: '分享链接',
     linkCopied: '链接已复制',
     favorite: '收藏',

@@ -3,8 +3,10 @@ import {
   Bookmark,
   BookText,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Columns2,
   Copy,
   Database,
   Globe2,
@@ -14,11 +16,17 @@ import {
   RefreshCw,
   Share2,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { BibleChapter, BibleLanguage, BibleVerse, VerseAnalysis } from '../types/bible';
 import { getCachedVerseAnalysis, getVerseAnalysis } from '../services/groqApi';
-import { ApiError, fetchChapter } from '../services/bibleApi';
+import { ApiError, fetchChapter, fetchVerse } from '../services/bibleApi';
 import { getBookName } from '../data/bookTranslations';
+import {
+  findVersionWithLanguage,
+  getDefaultComparisonVersion,
+  getOrderedComparisonGroups,
+} from '../data/bibleVersions';
 import { translations } from '../data/translations';
 import { formatVerseRefRange } from '../utils/storage';
 
@@ -29,6 +37,48 @@ interface VerseCardProps {
   onToggleFavorite: (verse: BibleVerse) => void;
   onNavigateVerse?: (nextVerse: number) => void;
   isVerseLoading?: boolean;
+}
+
+function PassageText({
+  verse,
+  compact = false,
+}: {
+  verse: BibleVerse;
+  compact?: boolean;
+}) {
+  const isRange = Boolean(verse.verses && verse.verses.length > 1);
+  const textDir = verse.language === 'ar' ? 'rtl' : 'ltr';
+
+  if (isRange && verse.verses) {
+    return (
+      <p
+        dir={textDir}
+        className={`font-serif leading-relaxed text-slate-800 dark:text-slate-100 space-x-1 ${
+          compact ? 'text-base sm:text-lg' : 'text-lg sm:text-xl'
+        }`}
+      >
+        {verse.verses.map((v) => (
+          <span key={v.number} className="inline">
+            <sup className="font-sans text-xs font-bold text-indigo-600 dark:text-indigo-400 me-1 select-none">
+              {v.number}
+            </sup>
+            {v.text}{' '}
+          </span>
+        ))}
+      </p>
+    );
+  }
+
+  return (
+    <p
+      dir={textDir}
+      className={`font-serif leading-relaxed text-slate-800 dark:text-slate-100 ${
+        compact ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl'
+      }`}
+    >
+      “{verse.text}”
+    </p>
+  );
 }
 
 export function VerseCard({
@@ -53,8 +103,18 @@ export function VerseCard({
   const [chapterLoading, setChapterLoading] = React.useState(false);
   const [chapterError, setChapterError] = React.useState<string | null>(null);
 
+  // Parallel comparison state
+  const [showCompare, setShowCompare] = React.useState(false);
+  const [compareTranslationId, setCompareTranslationId] = React.useState<string>(
+    () => getDefaultComparisonVersion(language, verse.translationId).version.id
+  );
+  const [comparedVerse, setComparedVerse] = React.useState<BibleVerse | null>(null);
+  const [compareLoading, setCompareLoading] = React.useState(false);
+  const [compareError, setCompareError] = React.useState<string | null>(null);
+
   const abortRef = React.useRef<AbortController | null>(null);
   const chapterAbortRef = React.useRef<AbortController | null>(null);
+  const compareAbortRef = React.useRef<AbortController | null>(null);
   const activeChapterVerseRef = React.useRef<HTMLButtonElement | null>(null);
 
   const t = translations[language];
@@ -63,7 +123,19 @@ export function VerseCard({
   const lastVerseInSelection = verse.endVerse ?? verse.verse;
   const canGoPrevious = verse.verse > 1;
   const canGoNext = verse.totalVerses > 0 && lastVerseInSelection < verse.totalVerses;
-  const isRange = Boolean(verse.verses && verse.verses.length > 1);
+
+  const comparisonGroups = React.useMemo(
+    () => getOrderedComparisonGroups(language, verse.translationId),
+    [language, verse.translationId]
+  );
+
+  // Ensure compared translation never duplicates the primary version
+  React.useEffect(() => {
+    if (compareTranslationId === verse.translationId) {
+      const nextDefault = getDefaultComparisonVersion(language, verse.translationId);
+      setCompareTranslationId(nextDefault.version.id);
+    }
+  }, [compareTranslationId, language, verse.translationId]);
 
   // On verse/range/language change: abort pending AI requests and ONLY restore local cache (0 tokens)
   React.useEffect(() => {
@@ -89,6 +161,67 @@ export function VerseCard({
       abortRef.current?.abort();
     };
   }, [verse.bookId, verse.chapter, verse.verse, verse.endVerse, language]);
+
+  // Fetch parallel comparison version whenever comparison is active or passage/version changes
+  React.useEffect(() => {
+    if (!showCompare) {
+      compareAbortRef.current?.abort();
+      return;
+    }
+
+    const target = findVersionWithLanguage(compareTranslationId);
+    if (!target || target.version.id === verse.translationId) {
+      return;
+    }
+
+    compareAbortRef.current?.abort();
+    const controller = new AbortController();
+    compareAbortRef.current = controller;
+
+    const loadComparison = async () => {
+      try {
+        setCompareLoading(true);
+        setCompareError(null);
+        const result = await fetchVerse(
+          verse.bookId,
+          verse.chapter,
+          verse.verse,
+          target.language,
+          target.version.id,
+          verse.endVerse,
+          controller.signal
+        );
+        if (!controller.signal.aborted) {
+          setComparedVerse(result);
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (!controller.signal.aborted) {
+          setComparedVerse(null);
+          setCompareError(t.comparisonError);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setCompareLoading(false);
+        }
+      }
+    };
+
+    void loadComparison();
+
+    return () => {
+      controller.abort();
+    };
+  }, [
+    showCompare,
+    compareTranslationId,
+    verse.bookId,
+    verse.chapter,
+    verse.verse,
+    verse.endVerse,
+    verse.translationId,
+    t.comparisonError,
+  ]);
 
   // Keep chapter reader synced if user toggles it on or changes chapter/version/language
   React.useEffect(() => {
@@ -202,7 +335,12 @@ export function VerseCard({
   };
 
   const handleCopyVerse = async () => {
-    const formatted = `${displayBookName} ${verse.chapter}:${rangeLabel} (${verse.translationName}) — "${verse.text}"`;
+    const primaryLine = `${displayBookName} ${verse.chapter}:${rangeLabel} (${verse.translationName}) — "${verse.text}"`;
+    const formatted =
+      showCompare && comparedVerse
+        ? `${primaryLine}\n\n${getBookName(comparedVerse.bookId, comparedVerse.language)} ${comparedVerse.chapter}:${rangeLabel} (${comparedVerse.translationName}) — "${comparedVerse.text}"`
+        : primaryLine;
+
     try {
       await navigator.clipboard.writeText(formatted);
       setCopiedVerse(true);
@@ -272,14 +410,30 @@ export function VerseCard({
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
                 {displayBookName} {verse.chapter}:{rangeLabel}
               </h2>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-700/60">
-                {verse.translationName}
-              </span>
+              {!showCompare && (
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-700/60">
+                  {verse.translationName}
+                </span>
+              )}
             </div>
           </div>
 
           {/* Barra de acciones */}
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowCompare((prev) => !prev)}
+              aria-pressed={showCompare}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                showCompare
+                  ? 'bg-violet-50 dark:bg-violet-900/35 border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300'
+                  : 'bg-white dark:bg-slate-700/70 border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
+              }`}
+            >
+              <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{showCompare ? t.closeCompare : t.compare}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => onToggleFavorite(verse)}
@@ -335,25 +489,80 @@ export function VerseCard({
           </div>
         </div>
 
-        {/* Texto bíblico estilo editorial (soporta versículo único o rango con superíndices) */}
-        <blockquote className="relative ps-5 border-s-4 border-indigo-500/80 dark:border-indigo-400/80 my-4">
-          {isRange && verse.verses ? (
-            <p className="font-serif text-lg sm:text-xl leading-relaxed text-slate-800 dark:text-slate-100 space-x-1">
-              {verse.verses.map((v) => (
-                <span key={v.number} className="inline">
-                  <sup className="font-sans text-xs font-bold text-indigo-600 dark:text-indigo-400 me-1 select-none">
-                    {v.number}
-                  </sup>
-                  {v.text}{' '}
+        {/* Vista única o comparación paralela de 2 versiones */}
+        {showCompare ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-4">
+            {/* Columna 1: Versión principal */}
+            <div className="flex flex-col p-4 sm:p-5 rounded-xl bg-slate-50/90 dark:bg-slate-900/50 border border-indigo-200/80 dark:border-indigo-800/60">
+              <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200/70 dark:border-slate-700/70 min-h-[38px]">
+                <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-100/80 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300">
+                  {verse.translationName}
                 </span>
-              ))}
-            </p>
-          ) : (
-            <p className="font-serif text-xl sm:text-2xl leading-relaxed text-slate-800 dark:text-slate-100">
-              “{verse.text}”
-            </p>
-          )}
-        </blockquote>
+              </div>
+              <blockquote className="ps-4 border-s-4 border-indigo-500/80 dark:border-indigo-400/80 flex-1">
+                <PassageText verse={verse} compact />
+              </blockquote>
+            </div>
+
+            {/* Columna 2: Versión comparada */}
+            <div className="flex flex-col p-4 sm:p-5 rounded-xl bg-slate-50/90 dark:bg-slate-900/50 border border-violet-200/80 dark:border-violet-800/60">
+              <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200/70 dark:border-slate-700/70">
+                <div className="relative flex-1 min-w-0">
+                  <label htmlFor="compare-version" className="sr-only">
+                    {t.compareWith}
+                  </label>
+                  <select
+                    id="compare-version"
+                    value={compareTranslationId}
+                    onChange={(e) => setCompareTranslationId(e.target.value)}
+                    className="appearance-none bg-none w-full h-8 rounded-lg border-violet-200 dark:border-violet-800/80 bg-white dark:bg-slate-800 text-violet-800 dark:text-violet-200 text-xs font-semibold ps-2.5 pe-7 py-0 focus:border-violet-500 focus:ring-violet-500"
+                  >
+                    {comparisonGroups.map((group) => (
+                      <optgroup key={group.language} label={group.label}>
+                        {group.versions.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-violet-500"
+                    aria-hidden="true"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCompare(false)}
+                  aria-label={t.closeCompare}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+
+              <blockquote className="ps-4 border-s-4 border-violet-500/80 dark:border-violet-400/80 flex-1">
+                {compareLoading ? (
+                  <div className="flex items-center gap-2 py-4 text-sm text-slate-500 dark:text-slate-400">
+                    <Loader2 className="w-4 h-4 animate-spin text-violet-500" aria-hidden="true" />
+                    <span>{t.loadingComparison}</span>
+                  </div>
+                ) : compareError ? (
+                  <p role="alert" className="text-sm text-red-600 dark:text-red-400 py-2">
+                    {compareError}
+                  </p>
+                ) : comparedVerse ? (
+                  <PassageText verse={comparedVerse} compact />
+                ) : null}
+              </blockquote>
+            </div>
+          </div>
+        ) : (
+          <blockquote className="relative ps-5 border-s-4 border-indigo-500/80 dark:border-indigo-400/80 my-4">
+            <PassageText verse={verse} />
+          </blockquote>
+        )}
 
         {/* Barra de navegación y botón de capítulo completo */}
         <div className="mt-6 pt-4 border-t border-slate-200/70 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-3">
