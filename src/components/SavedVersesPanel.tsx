@@ -50,7 +50,7 @@ export function SavedVersesPanel({
   return (
     <section className="w-full bg-[#fbf5e8]/95 dark:bg-[#1e1711]/95 rounded-xl border border-[#c7a978]/65 dark:border-[#d4a853]/25 p-5 sm:p-6 shadow-md transition-colors">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-[#d6c29f]/65 dark:border-[#d4a853]/15">
-        <div role="tablist" className="inline-flex gap-4">
+        <div role="tablist" className="flex flex-wrap gap-x-4 gap-y-2">
           <button
             type="button"
             role="tab"

@@ -390,16 +390,16 @@ export function SearchForm({
           </div>
         </div>
 
-        <div className="grid grid-cols-3 sm:grid-cols-12 gap-3 sm:gap-4 items-end">
-          <div className="sm:col-span-3">
-            <div className="flex items-center justify-between gap-1 mb-1.5">
+        <div className="grid grid-cols-3 sm:grid-cols-12 gap-2 sm:gap-4 items-end">
+          <div className="min-w-0 sm:col-span-3">
+            <div className="flex items-center justify-between gap-1 mb-1.5 min-w-0">
               <label
                 htmlFor="chapter"
-                className="font-display text-[11px] font-semibold uppercase tracking-[0.1em] text-[#6d5230] dark:text-[#c7a978] whitespace-nowrap"
+                className="font-display text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.06em] sm:tracking-[0.1em] text-[#6d5230] dark:text-[#c7a978] truncate"
               >
                 {t.chapter}
               </label>
-              <span className="text-[11px] tabular-nums text-[#8e7452] dark:text-[#8c7455] whitespace-nowrap">
+              <span className="text-[10px] sm:text-[11px] tabular-nums text-[#8e7452] dark:text-[#8c7455] shrink-0">
                 1–{selectedBook.chapters}
               </span>
             </div>
@@ -414,14 +414,14 @@ export function SearchForm({
                 setChapterInput(e.target.value);
                 setValidationError(null);
               }}
-              className="block w-full h-11 rounded-md border-[#c7a978]/70 dark:border-[#d4a853]/30 bg-[#fffdf7] dark:bg-[#15100c] text-[#2a1f16] dark:text-[#f2e6d0] focus:border-[#b88835] focus:ring-[#b88835] font-scripture text-base"
+              className="block w-full min-w-0 h-11 rounded-md border-[#c7a978]/70 dark:border-[#d4a853]/30 bg-[#fffdf7] dark:bg-[#15100c] text-[#2a1f16] dark:text-[#f2e6d0] focus:border-[#b88835] focus:ring-[#b88835] font-scripture text-base"
             />
           </div>
 
-          <div className="sm:col-span-3">
+          <div className="min-w-0 sm:col-span-3">
             <label
               htmlFor="verse"
-              className="block font-display text-[11px] font-semibold uppercase tracking-[0.1em] text-[#6d5230] dark:text-[#c7a978] mb-1.5 whitespace-nowrap"
+              className="block font-display text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.06em] sm:tracking-[0.1em] text-[#6d5230] dark:text-[#c7a978] mb-1.5 truncate"
             >
               {t.verse}
             </label>
@@ -435,19 +435,19 @@ export function SearchForm({
                 setVerseInput(e.target.value);
                 setValidationError(null);
               }}
-              className="block w-full h-11 rounded-md border-[#c7a978]/70 dark:border-[#d4a853]/30 bg-[#fffdf7] dark:bg-[#15100c] text-[#2a1f16] dark:text-[#f2e6d0] focus:border-[#b88835] focus:ring-[#b88835] font-scripture text-base"
+              className="block w-full min-w-0 h-11 rounded-md border-[#c7a978]/70 dark:border-[#d4a853]/30 bg-[#fffdf7] dark:bg-[#15100c] text-[#2a1f16] dark:text-[#f2e6d0] focus:border-[#b88835] focus:ring-[#b88835] font-scripture text-base"
             />
           </div>
 
-          <div className="sm:col-span-3">
-            <div className="flex items-center justify-between gap-1 mb-1.5">
+          <div className="min-w-0 sm:col-span-3">
+            <div className="flex items-center justify-between gap-1 mb-1.5 min-w-0">
               <label
                 htmlFor="end-verse"
-                className="font-display text-[11px] font-semibold uppercase tracking-[0.1em] text-[#6d5230] dark:text-[#c7a978] whitespace-nowrap"
+                className="font-display text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.06em] sm:tracking-[0.1em] text-[#6d5230] dark:text-[#c7a978] truncate"
               >
                 {t.endVerse}
               </label>
-              <span className="text-[11px] text-[#8e7452] dark:text-[#8c7455] whitespace-nowrap">
+              <span className="text-[10px] sm:text-[11px] text-[#8e7452] dark:text-[#8c7455] shrink-0">
                 {t.optionalShort}
               </span>
             </div>
@@ -461,7 +461,7 @@ export function SearchForm({
                 setEndVerseInput(e.target.value);
                 setValidationError(null);
               }}
-              className="block w-full h-11 rounded-md border-[#c7a978]/70 dark:border-[#d4a853]/30 bg-[#fffdf7] dark:bg-[#15100c] text-[#2a1f16] dark:text-[#f2e6d0] placeholder:text-[#967e5c] focus:border-[#b88835] focus:ring-[#b88835] font-scripture text-base"
+              className="block w-full min-w-0 h-11 rounded-md border-[#c7a978]/70 dark:border-[#d4a853]/30 bg-[#fffdf7] dark:bg-[#15100c] text-[#2a1f16] dark:text-[#f2e6d0] placeholder:text-[#967e5c] focus:border-[#b88835] focus:ring-[#b88835] font-scripture text-base"
             />
           </div>
 

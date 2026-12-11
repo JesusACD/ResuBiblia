@@ -837,7 +837,7 @@ export function ScriptureStudio({
         <article
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
-          className="codex-page-left relative rounded-t-md lg:rounded-t-none lg:rounded-s-md p-6 sm:p-7 lg:px-9 lg:py-7 touch-pan-y"
+          className="codex-page-left relative min-w-0 rounded-t-md lg:rounded-t-none lg:rounded-s-md p-4 sm:p-7 lg:px-9 lg:py-7 touch-pan-y"
         >
           {/* Barrido diagonal de hoja para móvil (1 columna) */}
           {turnAnim.direction && turnAnim.nonce > 0 && (
@@ -854,8 +854,8 @@ export function ScriptureStudio({
           <div className="flex flex-col gap-4 lg:sticky lg:top-20">
             <div className="space-y-4">
               {/* Encabezado clásico de hoja bíblica */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#d4bf99]/80 dark:border-[#d4a853]/20">
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 pb-3 border-b border-[#d4bf99]/80 dark:border-[#d4a853]/20">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 min-w-0">
                 <span className="font-display text-xs font-semibold uppercase tracking-[0.18em] text-[#8b2626] dark:text-[#d4a853]">
                   {displayBookName} · {t.chapter} {verse.chapter}
                 </span>
@@ -870,7 +870,7 @@ export function ScriptureStudio({
                     value={verse.translationId}
                     onChange={(e) => onChangeVersion(e.target.value)}
                     disabled={isVerseLoading}
-                    className="appearance-none bg-none h-6 rounded border border-[#d4bf99]/80 dark:border-[#d4a853]/25 bg-[#f4ebd8]/75 dark:bg-[#17120d] text-[#6d5230] dark:text-[#d4a853] font-scripture text-xs ps-2.5 pe-6 py-0 cursor-pointer focus:border-[#b88835] focus:ring-0"
+                    className="appearance-none bg-none h-6 max-w-[165px] sm:max-w-none truncate rounded border border-[#d4bf99]/80 dark:border-[#d4a853]/25 bg-[#f4ebd8]/75 dark:bg-[#17120d] text-[#6d5230] dark:text-[#d4a853] font-scripture text-xs ps-2.5 pe-6 py-0 cursor-pointer focus:border-[#b88835] focus:ring-0"
                   >
                     {versionsForLanguage.map((v) => (
                       <option key={v.id} value={v.id}>
@@ -955,14 +955,14 @@ export function ScriptureStudio({
                 role="tab"
                 aria-selected={readingTab === 'passage'}
                 onClick={() => setReadingTab('passage')}
-                className={`inline-flex items-center justify-center gap-1.5 py-2 font-display text-[11px] sm:text-xs font-semibold uppercase tracking-[0.1em] border-b-2 -mb-px transition-colors ${
+                className={`min-w-0 inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1 py-2 font-display text-[10px] sm:text-xs font-semibold uppercase tracking-[0.04em] sm:tracking-[0.1em] border-b-2 -mb-px transition-colors ${
                   readingTab === 'passage'
                     ? 'border-[#8b2626] dark:border-[#d4a853] text-[#291e14] dark:text-[#f2e6d0]'
                     : 'border-transparent text-[#856b49] dark:text-[#967f60] hover:text-[#291e14] dark:hover:text-[#e7d6ba]'
                 }`}
               >
-                <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{t.tabPassage}</span>
+                <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{t.tabPassage}</span>
               </button>
 
               <button
@@ -970,14 +970,14 @@ export function ScriptureStudio({
                 role="tab"
                 aria-selected={readingTab === 'chapter'}
                 onClick={() => setReadingTab('chapter')}
-                className={`inline-flex items-center justify-center gap-1.5 py-2 font-display text-[11px] sm:text-xs font-semibold uppercase tracking-[0.1em] border-b-2 -mb-px transition-colors ${
+                className={`min-w-0 inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1 py-2 font-display text-[10px] sm:text-xs font-semibold uppercase tracking-[0.04em] sm:tracking-[0.1em] border-b-2 -mb-px transition-colors ${
                   readingTab === 'chapter'
                     ? 'border-[#8b2626] dark:border-[#d4a853] text-[#291e14] dark:text-[#f2e6d0]'
                     : 'border-transparent text-[#856b49] dark:text-[#967f60] hover:text-[#291e14] dark:hover:text-[#e7d6ba]'
                 }`}
               >
-                <BookText className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{t.tabChapter}</span>
+                <BookText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{t.tabChapter}</span>
               </button>
 
               <button
@@ -985,14 +985,14 @@ export function ScriptureStudio({
                 role="tab"
                 aria-selected={readingTab === 'compare'}
                 onClick={() => setReadingTab('compare')}
-                className={`inline-flex items-center justify-center gap-1.5 py-2 font-display text-[11px] sm:text-xs font-semibold uppercase tracking-[0.1em] border-b-2 -mb-px transition-colors ${
+                className={`min-w-0 inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1 py-2 font-display text-[10px] sm:text-xs font-semibold uppercase tracking-[0.04em] sm:tracking-[0.1em] border-b-2 -mb-px transition-colors ${
                   readingTab === 'compare'
                     ? 'border-[#8b2626] dark:border-[#d4a853] text-[#291e14] dark:text-[#f2e6d0]'
                     : 'border-transparent text-[#856b49] dark:text-[#967f60] hover:text-[#291e14] dark:hover:text-[#e7d6ba]'
                 }`}
               >
-                <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{t.tabCompare}</span>
+                <Columns2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{t.tabCompare}</span>
               </button>
             </div>
 
@@ -1478,7 +1478,7 @@ export function ScriptureStudio({
                       id="tts-voice-select"
                       value={speech.selectedVoiceId}
                       onChange={(e) => speech.setSelectedVoiceId(e.target.value)}
-                      className="appearance-none bg-none h-7 max-w-[165px] rounded border border-[#d4bf99] dark:border-[#d4a853]/25 bg-[#fffdf7] dark:bg-[#201812] text-[#3c2a1a] dark:text-[#e9dac0] text-[11px] font-medium ps-2 pe-6 py-0 focus:border-[#b88835] focus:ring-0"
+                      className="appearance-none bg-none h-7 max-w-[145px] sm:max-w-[165px] truncate rounded border border-[#d4bf99] dark:border-[#d4a853]/25 bg-[#fffdf7] dark:bg-[#201812] text-[#3c2a1a] dark:text-[#e9dac0] text-[11px] font-medium ps-2 pe-6 py-0 focus:border-[#b88835] focus:ring-0"
                     >
                       <optgroup label={t.neuralVoicesGroup}>
                         {neuralVoices.map((voice) => (
@@ -1562,21 +1562,21 @@ export function ScriptureStudio({
             </div>
 
             {/* Pasar página (folio inferior clásico) */}
-            <div className="pt-3 border-t border-[#d4bf99]/60 dark:border-[#d4a853]/15 flex items-center justify-between gap-3">
+            <div className="pt-3 border-t border-[#d4bf99]/60 dark:border-[#d4a853]/15 flex items-center justify-between gap-2 sm:gap-3">
               <button
                 type="button"
                 disabled={!canGoPrevious || isVerseLoading}
                 onClick={handleTurnPrevious}
-                className="inline-flex items-center gap-1 font-display text-xs font-semibold uppercase tracking-[0.12em] text-[#6d5230] dark:text-[#d4a853] hover:text-[#8b2626] dark:hover:text-[#f4d483] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+                className="min-w-0 inline-flex items-center gap-1 font-display text-[11px] sm:text-xs font-semibold uppercase tracking-[0.06em] sm:tracking-[0.12em] text-[#6d5230] dark:text-[#d4a853] hover:text-[#8b2626] dark:hover:text-[#f4d483] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
               >
-                <ChevronLeft className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
-                <span>
+                <ChevronLeft className="w-4 h-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+                <span className="truncate">
                   {readingTab === 'chapter' ? t.previousChapter : t.previousVerse}
                 </span>
               </button>
 
-              <div className="text-center leading-tight">
-                <span className="block font-display text-[11px] tracking-[0.18em] tabular-nums text-[#8a704d] dark:text-[#8c7556]">
+              <div className="shrink-0 text-center leading-tight">
+                <span className="block font-display text-[11px] tracking-[0.12em] sm:tracking-[0.18em] tabular-nums text-[#8a704d] dark:text-[#8c7556]">
                   {readingTab === 'chapter'
                     ? `${t.chapter} ${verse.chapter} / ${totalBookChapters}`
                     : `${rangeLabel} / ${verse.totalVerses}`}
@@ -1590,12 +1590,12 @@ export function ScriptureStudio({
                 type="button"
                 disabled={!canGoNext || isVerseLoading}
                 onClick={handleTurnNext}
-                className="inline-flex items-center gap-1 font-display text-xs font-semibold uppercase tracking-[0.12em] text-[#6d5230] dark:text-[#d4a853] hover:text-[#8b2626] dark:hover:text-[#f4d483] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+                className="min-w-0 inline-flex items-center gap-1 font-display text-[11px] sm:text-xs font-semibold uppercase tracking-[0.06em] sm:tracking-[0.12em] text-[#6d5230] dark:text-[#d4a853] hover:text-[#8b2626] dark:hover:text-[#f4d483] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
               >
-                <span>
+                <span className="truncate">
                   {readingTab === 'chapter' ? t.nextChapter : t.nextVerse}
                 </span>
-                <ChevronRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
+                <ChevronRight className="w-4 h-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
               </button>
             </div>
           </div>

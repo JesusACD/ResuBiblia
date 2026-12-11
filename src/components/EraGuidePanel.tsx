@@ -489,11 +489,11 @@ export function EraGuidePanel({
   const currentTabItem = guideTabConfig[activeGuideTab];
 
   return (
-    <aside className="codex-page-right rounded-b-md lg:rounded-b-none lg:rounded-e-md p-6 sm:p-7 lg:px-9 lg:py-7 flex flex-col justify-between gap-5 border-t lg:border-t-0 lg:border-s border-[#d6c29f]/70 dark:border-[#d4a853]/15">
+    <aside className="codex-page-right min-w-0 rounded-b-md lg:rounded-b-none lg:rounded-e-md p-4 sm:p-7 lg:px-9 lg:py-7 flex flex-col justify-between gap-5 border-t lg:border-t-0 lg:border-s border-[#d6c29f]/70 dark:border-[#d4a853]/15">
       <div className="space-y-5">
         {/* Encabezado impreso de página derecha */}
-        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#d4bf99]/80 dark:border-[#d4a853]/20">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#d4bf99]/80 dark:border-[#d4a853]/20">
+          <div className="min-w-0">
             <h2 className="font-display text-xs sm:text-sm font-semibold uppercase tracking-[0.18em] text-[#8b2626] dark:text-[#d4a853]">
               ✦ {t.eraGuideTitle}
             </h2>
@@ -668,7 +668,7 @@ export function EraGuidePanel({
             <div
               role="group"
               aria-label={t.analysisModeLabel}
-              className="inline-flex items-center gap-3"
+              className="inline-flex flex-wrap items-center gap-x-3 gap-y-1"
             >
               <button
                 type="button"
@@ -928,7 +928,7 @@ export function EraGuidePanel({
                         role="tab"
                         aria-selected={selected}
                         onClick={() => setActiveGuideTab(tabKey)}
-                        className={`inline-flex items-center justify-center gap-1.5 py-2 px-1 font-display text-[11px] font-semibold uppercase tracking-[0.08em] border-b-2 -mb-px transition-colors ${
+                        className={`min-w-0 inline-flex items-center justify-center gap-1.5 py-2 px-1 font-display text-[11px] font-semibold uppercase tracking-[0.06em] sm:tracking-[0.08em] border-b-2 -mb-px transition-colors ${
                           selected
                             ? 'border-[#8b2626] dark:border-[#d4a853] text-[#291e14] dark:text-[#f2e6d0]'
                             : 'border-transparent text-[#856b49] dark:text-[#967f60] hover:text-[#291e14] dark:hover:text-[#e7d6ba]'
