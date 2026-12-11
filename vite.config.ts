@@ -9,7 +9,7 @@ import {
   isValidLanguage,
 } from './server/bibleHandlers';
 import { synthesizeSpeech } from './server/ttsHandler';
-import { generateVerseScene } from './server/visualizeHandler';
+import { generateVerseScene, isValidSceneScope } from './server/visualizeHandler';
 import { isValidSceneStyle } from './src/data/sceneStyles';
 
 function readRequestBody(req: IncomingMessage): Promise<string> {
@@ -167,15 +167,28 @@ function apiDevMiddleware(env: Record<string, string>): Plugin {
           return;
         }
 
+        const rawScope = body.scope === undefined ? 'chapter' : body.scope;
+        if (!isValidSceneScope(rawScope)) {
+          sendJson(res, 400, { error: 'Unsupported scene scope', code: 'BAD_REQUEST' });
+          return;
+        }
+
         const result = await generateVerseScene({
           bookId: String(body.bookId ?? ''),
           book: typeof body.book === 'string' ? body.book : undefined,
           chapter: Number(body.chapter),
-          verse: Number(body.verse),
-          endVerse: body.endVerse !== undefined ? Number(body.endVerse) : undefined,
+          verse:
+            body.verse !== undefined && body.verse !== null
+              ? Number(body.verse)
+              : undefined,
+          endVerse:
+            body.endVerse !== undefined && body.endVerse !== null
+              ? Number(body.endVerse)
+              : undefined,
           text: String(body.text ?? ''),
           language: body.language,
           style: rawStyle,
+          scope: rawScope,
           groqApiKey: env.GROQ_API_KEY || env.VITE_GROQ_API_KEY,
           groqModel: env.GROQ_MODEL,
           cloudflareAccountId: env.CLOUDFLARE_ACCOUNT_ID,

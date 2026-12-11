@@ -34,13 +34,20 @@ export interface Translations {
   createImage: string;
   visualizeScene: string;
   scenePanelTitle: string;
+  sceneScopeLabel: string;
+  sceneScopeChapter: string;
+  sceneScopePassage: string;
   sceneDescription: string;
+  sceneChapterDescription: string;
   sceneStyleLabel: string;
   sceneStylePainting: string;
   sceneStyleWatercolor: string;
   sceneStyleCinematic: string;
   sceneStyleEngraving: string;
   sceneGenerate: string;
+  sceneGenerateChapter: string;
+  sceneBadgeChapter: string;
+  sceneBadgePassage: string;
   sceneLoading: string;
   sceneDisclaimer: string;
   sceneDownload: string;
@@ -156,14 +163,22 @@ export const translations: Record<BibleLanguage, Translations> = {
     createImage: 'Image',
     visualizeScene: 'AI Scene',
     scenePanelTitle: 'Visual Biblical Scene (AI)',
+    sceneScopeLabel: 'Illustration scope',
+    sceneScopeChapter: 'Chapter',
+    sceneScopePassage: 'This passage',
     sceneDescription:
       'Generate a respectful artistic illustration depicting the historical event or imagery behind this passage on demand.',
+    sceneChapterDescription:
+      'Generate one master illustration for this whole chapter on demand. It stays with you as you read or listen through every verse without extra quota.',
     sceneStyleLabel: 'Art style',
     sceneStylePainting: 'Classic painting',
     sceneStyleWatercolor: 'Watercolor',
     sceneStyleCinematic: 'Cinematic',
     sceneStyleEngraving: 'Classic engraving',
-    sceneGenerate: 'Visualize scene',
+    sceneGenerate: 'Visualize passage',
+    sceneGenerateChapter: 'Illustrate chapter',
+    sceneBadgeChapter: 'Chapter plate',
+    sceneBadgePassage: 'Passage scene',
     sceneLoading: 'Composing historical scene and generating illustration...',
     sceneDisclaimer: 'Artistic AI representation inspired by the passage.',
     sceneDownload: 'Download scene',
@@ -281,14 +296,22 @@ export const translations: Record<BibleLanguage, Translations> = {
     createImage: 'Imagen',
     visualizeScene: 'Escena IA',
     scenePanelTitle: 'Visualizar escena bíblica (IA)',
+    sceneScopeLabel: 'Alcance de la ilustración',
+    sceneScopeChapter: 'Capítulo',
+    sceneScopePassage: 'Este pasaje',
     sceneDescription:
-      'Genera bajo demanda una ilustración artística respetuosa que muestre el evento histórico o la imagen detrás de este pasaje.',
+      'Genera bajo demanda una ilustración artística respetuosa enfocada específicamente en este versículo o pasaje.',
+    sceneChapterDescription:
+      'Genera bajo demanda una lámina maestra para todo este capítulo. Te acompaña mientras lees o escuchas cada versículo sin gastar cuota extra.',
     sceneStyleLabel: 'Estilo artístico',
     sceneStylePainting: 'Pintura clásica',
     sceneStyleWatercolor: 'Acuarela',
     sceneStyleCinematic: 'Cinematográfico',
     sceneStyleEngraving: 'Grabado clásico',
-    sceneGenerate: 'Generar ilustración',
+    sceneGenerate: 'Ilustrar este pasaje',
+    sceneGenerateChapter: 'Ilustrar capítulo',
+    sceneBadgeChapter: 'Lámina del capítulo',
+    sceneBadgePassage: 'Escena del pasaje',
     sceneLoading: 'Imaginando la escena histórica y generando la ilustración...',
     sceneDisclaimer: 'Representación artística generada por IA inspirada en el pasaje.',
     sceneDownload: 'Descargar escena',
@@ -406,14 +429,22 @@ export const translations: Record<BibleLanguage, Translations> = {
     createImage: 'Imagem',
     visualizeScene: 'Cena IA',
     scenePanelTitle: 'Visualizar cena bíblica (IA)',
+    sceneScopeLabel: 'Escopo da ilustração',
+    sceneScopeChapter: 'Capítulo',
+    sceneScopePassage: 'Esta passagem',
     sceneDescription:
-      'Gere sob demanda uma ilustração artística respeitosa que retrate o evento histórico ou a metáfora desta passagem.',
+      'Gere sob demanda uma ilustração artística respeitosa focada especificamente neste versículo ou passagem.',
+    sceneChapterDescription:
+      'Gere sob demanda uma lâmina principal para todo este capítulo. Ela acompanha sua leitura ou escuta em cada versículo sem gastar cota extra.',
     sceneStyleLabel: 'Estilo artístico',
     sceneStylePainting: 'Pintura clássica',
     sceneStyleWatercolor: 'Aquarela',
     sceneStyleCinematic: 'Cinematográfico',
     sceneStyleEngraving: 'Gravura clássica',
-    sceneGenerate: 'Gerar ilustração',
+    sceneGenerate: 'Ilustrar passagem',
+    sceneGenerateChapter: 'Ilustrar capítulo',
+    sceneBadgeChapter: 'Lâmina do capítulo',
+    sceneBadgePassage: 'Cena da passagem',
     sceneLoading: 'Compondo a cena histórica e gerando a ilustração...',
     sceneDisclaimer: 'Representação artística gerada por IA inspirada na passagem.',
     sceneDownload: 'Baixar cena',
@@ -531,14 +562,22 @@ export const translations: Record<BibleLanguage, Translations> = {
     createImage: 'صورة',
     visualizeScene: 'مشهد بالذكاء',
     scenePanelTitle: 'تصوّر المشهد الكتابي (AI)',
+    sceneScopeLabel: 'نطاق الرسم',
+    sceneScopeChapter: 'الإصحاح',
+    sceneScopePassage: 'هذا المقطع',
     sceneDescription:
-      'أنشئ عند الطلب لوحة فنية محترمة تُظهر الحدث التاريخي أو الصورة الرمزية لهذا المقطع.',
+      'أنشئ عند الطلب لوحة فنية محترمة تركز تحديداً على هذه الآية أو هذا المقطع.',
+    sceneChapterDescription:
+      'أنشئ عند الطلب لوحة رئيسية لهذا الإصحاح بالكامل لترافقك أثناء القراءة أو الاستماع دون استهلاك إضافي.',
     sceneStyleLabel: 'الأسلوب الفني',
     sceneStylePainting: 'لوحة كلاسيكية',
     sceneStyleWatercolor: 'ألوان مائية',
     sceneStyleCinematic: 'سينمائي',
     sceneStyleEngraving: 'نقش كلاسيكي',
-    sceneGenerate: 'إنشاء المشهد',
+    sceneGenerate: 'رسم هذا المقطع',
+    sceneGenerateChapter: 'رسم الإصحاح',
+    sceneBadgeChapter: 'لوحة الإصحاح',
+    sceneBadgePassage: 'مشهد المقطع',
     sceneLoading: 'جاري إعداد المشهد التاريخي ورسم الصورة...',
     sceneDisclaimer: 'تصور فني مُنشأ بالذكاء الاصطناعي مستوحى من المقطع.',
     sceneDownload: 'تنزيل المشهد',
@@ -656,14 +695,22 @@ export const translations: Record<BibleLanguage, Translations> = {
     createImage: '生成图片',
     visualizeScene: 'AI 场景画',
     scenePanelTitle: '经文场景可视化 (AI)',
+    sceneScopeLabel: '插图范围',
+    sceneScopeChapter: '整章',
+    sceneScopePassage: '当前经文',
     sceneDescription:
-      '按需生成一幅尊重历史背景的艺术插画，直观呈现这段经文所描绘的事件或画面。',
+      '按需生成一幅尊重历史背景的艺术插画，专注呈现这一节或这一段经文的画面。',
+    sceneChapterDescription:
+      '按需为整章生成一幅主插画；在阅读或聆听本章各节时持续陪伴，无需重复消耗额度。',
     sceneStyleLabel: '艺术风格',
     sceneStylePainting: '古典油画',
     sceneStyleWatercolor: '温润水彩',
     sceneStyleCinematic: '电影纪实',
     sceneStyleEngraving: '经典版画',
-    sceneGenerate: '生成场景插画',
+    sceneGenerate: '绘制当前经文',
+    sceneGenerateChapter: '绘制整章插画',
+    sceneBadgeChapter: '整章主画',
+    sceneBadgePassage: '经文场景',
     sceneLoading: '正在构思历史场景并绘制插画...',
     sceneDisclaimer: '由 AI 根据经文创作的艺术表现画面。',
     sceneDownload: '下载插画',

@@ -1,11 +1,13 @@
 export type BibleLanguage = 'en' | 'es' | 'pt' | 'ar' | 'zh';
 export type AnalysisMode = 'simple' | 'deep';
 export type SceneArtStyle = 'painting' | 'watercolor' | 'cinematic' | 'engraving';
+export type SceneScope = 'chapter' | 'passage';
 
 export interface VerseSceneResult {
   imageDataUrl: string;
   caption: string;
   style: SceneArtStyle;
+  scope: SceneScope;
   provider: 'cloudflare' | 'pollinations';
 }
 

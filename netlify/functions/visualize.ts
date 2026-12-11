@@ -1,6 +1,6 @@
 import { isValidLanguage } from '../../server/bibleHandlers';
 import { isValidSceneStyle } from '../../src/data/sceneStyles';
-import { generateVerseScene } from '../../server/visualizeHandler';
+import { generateVerseScene, isValidSceneScope } from '../../server/visualizeHandler';
 
 function jsonResponse(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {
@@ -30,15 +30,27 @@ export default async function handler(request: Request): Promise<Response> {
     return jsonResponse({ error: 'Unsupported art style', code: 'BAD_REQUEST' }, 400);
   }
 
+  const rawScope = body.scope === undefined ? 'chapter' : body.scope;
+  if (!isValidSceneScope(rawScope)) {
+    return jsonResponse({ error: 'Unsupported scene scope', code: 'BAD_REQUEST' }, 400);
+  }
+
   const result = await generateVerseScene({
     bookId: String(body.bookId ?? ''),
     book: typeof body.book === 'string' ? body.book : undefined,
     chapter: Number(body.chapter),
-    verse: Number(body.verse),
-    endVerse: body.endVerse !== undefined ? Number(body.endVerse) : undefined,
+    verse:
+      body.verse !== undefined && body.verse !== null
+        ? Number(body.verse)
+        : undefined,
+    endVerse:
+      body.endVerse !== undefined && body.endVerse !== null
+        ? Number(body.endVerse)
+        : undefined,
     text: String(body.text ?? ''),
     language: body.language,
     style: rawStyle,
+    scope: rawScope,
     groqApiKey: process.env.GROQ_API_KEY || process.env.VITE_GROQ_API_KEY,
     groqModel: process.env.GROQ_MODEL,
     cloudflareAccountId: process.env.CLOUDFLARE_ACCOUNT_ID,

@@ -6,9 +6,14 @@ import {
 import type {
   BibleLanguage,
   SceneArtStyle,
+  SceneScope,
   VerseSceneResult,
 } from '../src/types/bible';
 import { DEFAULT_GROQ_MODEL, isValidLanguage } from './bibleHandlers';
+
+export function isValidSceneScope(value: unknown): value is SceneScope {
+  return value === 'chapter' || value === 'passage';
+}
 
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const CLOUDFLARE_FLUX_MODEL = '@cf/black-forest-labs/flux-1-schnell';
@@ -29,11 +34,12 @@ export interface VisualizeVerseParams {
   bookId: string;
   book?: string;
   chapter: number;
-  verse: number;
+  verse?: number;
   endVerse?: number;
   text: string;
   language: BibleLanguage;
   style?: SceneArtStyle;
+  scope?: SceneScope;
   groqApiKey?: string;
   groqModel?: string;
   cloudflareAccountId?: string;
@@ -86,6 +92,7 @@ async function createSceneDirection({
   displayBook,
   chapter,
   rangeLabel,
+  scope,
   text,
   language,
   groqApiKey,
@@ -94,30 +101,48 @@ async function createSceneDirection({
 }: {
   displayBook: string;
   chapter: number;
-  rangeLabel: string;
+  rangeLabel?: string;
+  scope: SceneScope;
   text: string;
   language: BibleLanguage;
   groqApiKey?: string;
   groqModel?: string;
   fetchFn: typeof fetch;
 }): Promise<SceneDirection> {
+  const referenceTitle =
+    scope === 'chapter' || !rangeLabel
+      ? `${displayBook} ${chapter}`
+      : `${displayBook} ${chapter}:${rangeLabel}`;
+  const trimmedText = text.trim().slice(0, 4500);
+
   const fallback: SceneDirection = {
-    scenePrompt: `Historical ancient Near East biblical scene inspired by ${displayBook} ${chapter}:${rangeLabel}: ${text.slice(0, 220)}. Peaceful lighting, authentic ancient environment, no text or letters in the image.`,
-    caption: `${displayBook} ${chapter}:${rangeLabel}`,
+    scenePrompt: `Historical ancient Near East biblical scene inspired by ${referenceTitle}: ${trimmedText.slice(0, 220)}. Peaceful lighting, authentic ancient environment, no text or letters in the image.`,
+    caption: referenceTitle,
   };
 
   if (!groqApiKey) {
     return fallback;
   }
 
+  const scopeGuidance =
+    scope === 'chapter'
+      ? 'Given an entire Bible chapter, identify its single most iconic, defining historical moment or central visual theme—just like a classic illustrated Bible plate for the whole chapter.'
+      : 'Given a specific Bible passage, depict the concrete historical event or visual metaphor directly in those verses.';
+
   const systemPrompt = [
     'You are an art director for respectful, historically grounded biblical illustrations.',
-    'Given a Bible passage, produce a JSON object with exactly two keys:',
+    scopeGuidance,
+    'Produce a JSON object with exactly two keys:',
     '{',
     '  "scenePrompt": "A vivid, concrete visual description in English (2-3 sentences) for an image generator depicting the historical event or—for poetic/wisdom passages like Psalms or Proverbs—a respectful, clear visual metaphor in the ancient biblical world. Specify setting, time of day, lighting, ancient clothing/architecture, and composition. Strictly forbid any text, letters, captions, or watermarks inside the image.",',
     `  "caption": "One short, warm, easy-to-understand sentence in ${languageNames[language]} describing what scene is shown so any everyday reader understands it immediately."`,
     '}',
   ].join('\n');
+
+  const userHeading =
+    scope === 'chapter'
+      ? `Bible chapter (${referenceTitle}):`
+      : `Bible passage (${referenceTitle}):`;
 
   try {
     const response = await fetchFn(GROQ_API_URL, {
@@ -132,7 +157,7 @@ async function createSceneDirection({
           { role: 'system', content: systemPrompt },
           {
             role: 'user',
-            content: `Bible passage:\n${displayBook} ${chapter}:${rangeLabel}\n"${text.trim()}"`,
+            content: `${userHeading}\n"${trimmedText}"`,
           },
         ],
         response_format: { type: 'json_object' },
@@ -251,6 +276,7 @@ export async function generateVerseScene({
   text,
   language,
   style = 'painting',
+  scope = 'passage',
   groqApiKey,
   groqModel,
   cloudflareAccountId,
@@ -258,14 +284,15 @@ export async function generateVerseScene({
   pollinationsApiKey,
   fetchFn = fetch,
 }: VisualizeVerseParams): Promise<VisualizeHandlerResult> {
+  const hasValidVerse = verse !== undefined && Number.isInteger(verse) && verse >= 1;
   if (
     !isValidLanguage(language) ||
     !isValidSceneStyle(style) ||
+    !isValidSceneScope(scope) ||
     !text.trim() ||
     !Number.isInteger(chapter) ||
     chapter < 1 ||
-    !Number.isInteger(verse) ||
-    verse < 1
+    (scope === 'passage' && !hasValidVerse)
   ) {
     return {
       status: 400,
@@ -289,9 +316,17 @@ export async function generateVerseScene({
   }
 
   const normalizedBookId = bookId.trim().toUpperCase();
-  const normalizedEnd = endVerse && endVerse > verse ? endVerse : undefined;
-  const rangeLabel = normalizedEnd ? `${verse}-${normalizedEnd}` : String(verse);
-  const cacheKey = `${language}:${style}:${normalizedBookId}:${chapter}:${rangeLabel}`;
+  const normalizedEnd =
+    hasValidVerse && endVerse && endVerse > verse! ? endVerse : undefined;
+  const rangeLabel = hasValidVerse
+    ? normalizedEnd
+      ? `${verse}-${normalizedEnd}`
+      : String(verse)
+    : undefined;
+  const cacheKey =
+    scope === 'chapter'
+      ? `${language}:${style}:chapter:${normalizedBookId}:${chapter}`
+      : `${language}:${style}:passage:${normalizedBookId}:${chapter}:${rangeLabel}`;
 
   const useCache = fetchFn === fetch;
   if (useCache) {
@@ -306,6 +341,7 @@ export async function generateVerseScene({
     displayBook,
     chapter,
     rangeLabel,
+    scope,
     text,
     language,
     groqApiKey,
@@ -341,6 +377,7 @@ export async function generateVerseScene({
       imageDataUrl,
       caption: direction.caption,
       style,
+      scope,
       provider,
     };
 

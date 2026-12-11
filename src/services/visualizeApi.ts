@@ -1,4 +1,9 @@
-import { BibleLanguage, SceneArtStyle, VerseSceneResult } from '../types/bible';
+import {
+  BibleLanguage,
+  SceneArtStyle,
+  SceneScope,
+  VerseSceneResult,
+} from '../types/bible';
 
 export type VisualizeErrorCode =
   | 'BAD_REQUEST'
@@ -18,12 +23,14 @@ export class VisualizeApiError extends Error {
 }
 
 const SCENE_STYLE_STORAGE_KEY = 'resubiblia-scene-style';
+const SCENE_SCOPE_STORAGE_KEY = 'resubiblia-scene-scope';
 const VALID_STYLES: SceneArtStyle[] = [
   'painting',
   'watercolor',
   'cinematic',
   'engraving',
 ];
+const VALID_SCOPES: SceneScope[] = ['chapter', 'passage'];
 
 const sceneMemoryCache = new Map<string, VerseSceneResult>();
 
@@ -47,16 +54,41 @@ export function saveSceneStyle(style: SceneArtStyle): void {
   }
 }
 
+export function loadSceneScope(): SceneScope {
+  try {
+    const saved = localStorage.getItem(SCENE_SCOPE_STORAGE_KEY);
+    if (saved && VALID_SCOPES.includes(saved as SceneScope)) {
+      return saved as SceneScope;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return 'chapter';
+}
+
+export function saveSceneScope(scope: SceneScope): void {
+  try {
+    localStorage.setItem(SCENE_SCOPE_STORAGE_KEY, scope);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function buildSceneCacheKey(
   bookId: string,
   chapter: number,
   verse: number,
   language: BibleLanguage,
   style: SceneArtStyle,
-  endVerse?: number
+  endVerse?: number,
+  scope: SceneScope = 'chapter'
 ): string {
+  const normalizedBookId = bookId.trim().toUpperCase();
+  if (scope === 'chapter') {
+    return `${language}:${style}:chapter:${normalizedBookId}:${chapter}`;
+  }
   const rangePart = endVerse && endVerse > verse ? `${verse}-${endVerse}` : String(verse);
-  return `${language}:${style}:${bookId.trim().toUpperCase()}:${chapter}:${rangePart}`;
+  return `${language}:${style}:passage:${normalizedBookId}:${chapter}:${rangePart}`;
 }
 
 export function getCachedVerseScene(
@@ -65,9 +97,18 @@ export function getCachedVerseScene(
   verse: number,
   language: BibleLanguage,
   style: SceneArtStyle,
-  endVerse?: number
+  endVerse?: number,
+  scope: SceneScope = 'chapter'
 ): VerseSceneResult | null {
-  const key = buildSceneCacheKey(bookId, chapter, verse, language, style, endVerse);
+  const key = buildSceneCacheKey(
+    bookId,
+    chapter,
+    verse,
+    language,
+    style,
+    endVerse,
+    scope
+  );
   return sceneMemoryCache.get(key) ?? null;
 }
 
@@ -80,6 +121,7 @@ export async function fetchVerseScene(params: {
   text: string;
   language: BibleLanguage;
   style: SceneArtStyle;
+  scope: SceneScope;
   signal?: AbortSignal;
 }): Promise<VerseSceneResult> {
   const {
@@ -91,6 +133,7 @@ export async function fetchVerseScene(params: {
     text,
     language,
     style,
+    scope,
     signal,
   } = params;
 
@@ -102,7 +145,8 @@ export async function fetchVerseScene(params: {
     verse,
     language,
     style,
-    normalizedEnd
+    normalizedEnd,
+    scope
   );
 
   const cached = sceneMemoryCache.get(cacheKey);
@@ -121,10 +165,11 @@ export async function fetchVerseScene(params: {
       book,
       chapter,
       verse,
-      endVerse: normalizedEnd,
+      endVerse: scope === 'passage' ? normalizedEnd : undefined,
       text,
       language,
       style,
+      scope,
     }),
     signal,
   });

@@ -109,6 +109,7 @@ describe('generateVerseScene', () => {
       caption:
         'Jesús conversa de noche con Nicodemo en una azotea de piedra en Jerusalén.',
       style: 'watercolor',
+      scope: 'passage',
       provider: 'cloudflare',
     });
 
@@ -141,5 +142,87 @@ describe('generateVerseScene', () => {
     expect(result.status).toBe(200);
     expect(result.data?.provider).toBe('pollinations');
     expect(result.data?.imageDataUrl).toMatch(/^data:image\/jpeg;base64,/);
+  });
+
+  it('supports chapter-wide scope without requiring a specific verse number', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    scenePrompt:
+                      'Night courtyard in Jerusalem lit by warm oil lamps as Jesus teaches Nicodemus under a starry sky.',
+                    caption:
+                      'Encuentro nocturno entre Jesús y Nicodemo en Jerusalén.',
+                  }),
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            success: true,
+            result: { image: 'Y2hhcHRlci1wbGF0ZQ==' },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+
+    const result = await generateVerseScene({
+      bookId: 'JHN',
+      book: 'Juan',
+      chapter: 3,
+      scope: 'chapter',
+      text: '1 Había un hombre de los fariseos que se llamaba Nicodemo... 16 Porque de tal manera amó Dios al mundo...',
+      language: 'es',
+      style: 'painting',
+      groqApiKey: 'test-groq',
+      cloudflareAccountId: 'cf-acc',
+      cloudflareApiToken: 'cf-tok',
+      fetchFn: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(result.status).toBe(200);
+    expect(result.data).toEqual({
+      imageDataUrl: 'data:image/jpeg;base64,Y2hhcHRlci1wbGF0ZQ==',
+      caption: 'Encuentro nocturno entre Jesús y Nicodemo en Jerusalén.',
+      style: 'painting',
+      scope: 'chapter',
+      provider: 'cloudflare',
+    });
+
+    const groqBody = JSON.parse(
+      String((fetchMock.mock.calls[0]?.[1] as RequestInit).body)
+    ) as { messages: Array<{ content: string }> };
+    expect(groqBody.messages[0].content).toContain('entire Bible chapter');
+    expect(groqBody.messages[1].content).toContain('Bible chapter (Juan 3):');
+  });
+
+  it('rejects unsupported scene scope values with 400 BAD_REQUEST', async () => {
+    const fetchMock = vi.fn();
+    const result = await generateVerseScene({
+      bookId: 'JHN',
+      chapter: 3,
+      verse: 16,
+      scope: 'book' as 'chapter',
+      text: 'Test',
+      language: 'es',
+      style: 'painting',
+      cloudflareAccountId: 'acc',
+      cloudflareApiToken: 'tok',
+      fetchFn: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(result.status).toBe(400);
+    expect(result.code).toBe('BAD_REQUEST');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
