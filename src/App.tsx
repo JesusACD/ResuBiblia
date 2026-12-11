@@ -1,22 +1,41 @@
 import React from 'react';
-import { Book } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import { SearchForm } from './components/SearchForm';
 import { VerseCard } from './components/VerseCard';
 import { ErrorMessage } from './components/ErrorMessage';
 import { LanguageSelector } from './components/LanguageSelector';
 import { ThemeToggle } from './components/ThemeToggle';
+import { SavedVersesPanel } from './components/SavedVersesPanel';
 import { ApiError, fetchVerse } from './services/bibleApi';
 import { BibleLanguage, BibleVerse, SearchFormData } from './types/bible';
-import { getDefaultBibleVersion } from './data/bibleVersions';
+import { getDefaultBibleVersion, resolveBibleVersion } from './data/bibleVersions';
+import { bibleBooksById } from './data/books';
 import { translations } from './data/translations';
+import {
+  getVerseKey,
+  loadFavorites,
+  loadHistory,
+  SavedVerseItem,
+  saveFavorites,
+  saveHistory,
+} from './utils/storage';
 
 const LANGUAGE_STORAGE_KEY = 'resubiblia-language';
 const SUPPORTED_LANGUAGES: BibleLanguage[] = ['es', 'en', 'pt', 'ar', 'zh'];
 
+function isSupportedLanguage(value: string | null): value is BibleLanguage {
+  return Boolean(value && SUPPORTED_LANGUAGES.includes(value as BibleLanguage));
+}
+
 function getInitialLanguage(): BibleLanguage {
+  const params = new URLSearchParams(window.location.search);
+  const urlLang = params.get('lang');
+  if (isSupportedLanguage(urlLang)) {
+    return urlLang;
+  }
   const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-  if (saved && SUPPORTED_LANGUAGES.includes(saved as BibleLanguage)) {
-    return saved as BibleLanguage;
+  if (isSupportedLanguage(saved)) {
+    return saved;
   }
   return 'es';
 }
@@ -26,6 +45,9 @@ function App() {
   const [error, setError] = React.useState<string | null>(null);
   const [isLoading, setIsLoading] = React.useState(false);
   const [language, setLanguage] = React.useState<BibleLanguage>(getInitialLanguage);
+  const [favorites, setFavorites] = React.useState<SavedVerseItem[]>(() => loadFavorites());
+  const [history, setHistory] = React.useState<SavedVerseItem[]>(() => loadHistory());
+
   const lastQueryRef = React.useRef<{
     bookId: string;
     chapter: number;
@@ -40,6 +62,37 @@ function App() {
     localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
   }, [language]);
 
+  const recordHistory = React.useCallback((loaded: BibleVerse) => {
+    const entry: SavedVerseItem = {
+      bookId: loaded.bookId,
+      chapter: loaded.chapter,
+      verse: loaded.verse,
+      language: loaded.language,
+      translationId: loaded.translationId,
+      translationName: loaded.translationName,
+      text: loaded.text,
+      savedAt: Date.now(),
+    };
+
+    setHistory((prev) => {
+      const key = getVerseKey(entry);
+      const filtered = prev.filter((item) => getVerseKey(item) !== key);
+      const next = [entry, ...filtered].slice(0, 12);
+      saveHistory(next);
+      return next;
+    });
+  }, []);
+
+  const syncUrlParams = React.useCallback((loaded: BibleVerse) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('book', loaded.bookId);
+    url.searchParams.set('chapter', String(loaded.chapter));
+    url.searchParams.set('verse', String(loaded.verse));
+    url.searchParams.set('lang', loaded.language);
+    url.searchParams.set('version', loaded.translationId);
+    window.history.replaceState({}, '', url.toString());
+  }, []);
+
   const executeFetch = React.useCallback(
     async (
       bookId: string,
@@ -52,8 +105,9 @@ function App() {
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
-      const resolvedTranslationId =
-        translationId || getDefaultBibleVersion(targetLanguage).id;
+      const resolvedVersion =
+        resolveBibleVersion(targetLanguage, translationId) ??
+        getDefaultBibleVersion(targetLanguage);
 
       try {
         setIsLoading(true);
@@ -62,18 +116,20 @@ function App() {
           bookId,
           chapter,
           verse: verseNumber,
-          translationId: resolvedTranslationId,
+          translationId: resolvedVersion.id,
         };
         const result = await fetchVerse(
           bookId,
           chapter,
           verseNumber,
           targetLanguage,
-          resolvedTranslationId,
+          resolvedVersion.id,
           controller.signal
         );
         if (!controller.signal.aborted) {
           setVerse(result);
+          recordHistory(result);
+          syncUrlParams(result);
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') {
@@ -100,14 +156,34 @@ function App() {
         }
       }
     },
-    []
+    [recordHistory, syncUrlParams]
   );
 
+  // Load verse from shareable URL query params on initial mount (0 AI tokens spent)
   React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlBook = params.get('book')?.trim().toUpperCase();
+    const urlChapter = Number(params.get('chapter'));
+    const urlVerse = Number(params.get('verse'));
+    const urlVersion = params.get('version') ?? undefined;
+    const initialLang = getInitialLanguage();
+
+    if (
+      urlBook &&
+      bibleBooksById[urlBook] &&
+      Number.isInteger(urlChapter) &&
+      urlChapter >= 1 &&
+      urlChapter <= bibleBooksById[urlBook].chapters &&
+      Number.isInteger(urlVerse) &&
+      urlVerse >= 1
+    ) {
+      void executeFetch(urlBook, urlChapter, urlVerse, initialLang, urlVersion);
+    }
+
     return () => {
       abortControllerRef.current?.abort();
     };
-  }, []);
+  }, [executeFetch]);
 
   const handleSearch = (data: SearchFormData) => {
     void executeFetch(
@@ -144,50 +220,129 @@ function App() {
     );
   };
 
+  const handleToggleFavorite = (target: BibleVerse) => {
+    const key = getVerseKey(target);
+    setFavorites((prev) => {
+      const exists = prev.some((item) => getVerseKey(item) === key);
+      const next = exists
+        ? prev.filter((item) => getVerseKey(item) !== key)
+        : [
+            {
+              bookId: target.bookId,
+              chapter: target.chapter,
+              verse: target.verse,
+              language: target.language,
+              translationId: target.translationId,
+              translationName: target.translationName,
+              text: target.text,
+              savedAt: Date.now(),
+            },
+            ...prev,
+          ];
+      saveFavorites(next);
+      return next;
+    });
+  };
+
+  const handleRemoveFavorite = (item: SavedVerseItem) => {
+    const key = getVerseKey(item);
+    setFavorites((prev) => {
+      const next = prev.filter((f) => getVerseKey(f) !== key);
+      saveFavorites(next);
+      return next;
+    });
+  };
+
+  const handleClearHistory = () => {
+    setHistory([]);
+    saveHistory([]);
+  };
+
+  const handleSelectSaved = (item: SavedVerseItem) => {
+    const versionForCurrentLang = resolveBibleVersion(language, item.translationId)?.id;
+    void executeFetch(
+      item.bookId,
+      item.chapter,
+      item.verse,
+      language,
+      versionForCurrentLang
+    );
+  };
+
   const t = translations[language];
+  const isCurrentFavorite = verse
+    ? favorites.some((item) => getVerseKey(item) === getVerseKey(verse))
+    : false;
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors duration-200">
-      {/* Header controls */}
-      <header className="fixed top-4 end-4 z-50 flex items-center gap-3">
-        <ThemeToggle language={language} />
-        <LanguageSelector value={language} onChange={handleLanguageChange} />
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-indigo-50/40 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950/20 text-slate-900 dark:text-slate-100 transition-colors duration-200">
+      {/* Barra superior integrada */}
+      <header className="sticky top-0 z-40 backdrop-blur-md bg-white/80 dark:bg-slate-900/80 border-b border-slate-200/70 dark:border-slate-800/80">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/25">
+              <BookOpen className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+              {t.title}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <ThemeToggle language={language} />
+            <LanguageSelector value={language} onChange={handleLanguageChange} />
+          </div>
+        </div>
       </header>
 
-      <main className="py-16 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-12">
-            <Book
-              className="mx-auto h-12 w-12 text-indigo-600 dark:text-indigo-400"
-              aria-hidden="true"
-            />
-            <h1 className="mt-3 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
+      <main className="py-8 sm:py-12 px-4 sm:px-6">
+        <div className="max-w-5xl mx-auto space-y-8">
+          {/* Hero compacto */}
+          <div className="text-center max-w-2xl mx-auto space-y-2.5">
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
               {t.title}
             </h1>
-            <p className="mt-3 text-lg text-gray-500 dark:text-gray-400">
+            <p className="text-base sm:text-lg text-slate-600 dark:text-slate-400">
               {t.subtitle}
             </p>
           </div>
 
-          <div className="flex flex-col items-center space-y-8">
-            <SearchForm
-              onSearch={handleSearch}
-              isLoading={isLoading}
+          {/* Buscador */}
+          <SearchForm
+            onSearch={handleSearch}
+            isLoading={isLoading}
+            language={language}
+            activeVerse={verse}
+          />
+
+          {/* Error */}
+          {error && (
+            <div className="flex justify-center">
+              <ErrorMessage message={error} />
+            </div>
+          )}
+
+          {/* Tarjeta de versículo + análisis IA bajo demanda */}
+          {verse && (
+            <VerseCard
+              verse={verse}
               language={language}
-              activeVerse={verse}
+              isFavorite={isCurrentFavorite}
+              onToggleFavorite={handleToggleFavorite}
+              onNavigateVerse={handleNavigateVerse}
+              isVerseLoading={isLoading}
             />
+          )}
 
-            {error && <ErrorMessage message={error} />}
-
-            {verse && (
-              <VerseCard
-                verse={verse}
-                language={language}
-                onNavigateVerse={handleNavigateVerse}
-                isVerseLoading={isLoading}
-              />
-            )}
-          </div>
+          {/* Historial reciente y favoritos */}
+          <SavedVersesPanel
+            language={language}
+            favorites={favorites}
+            history={history}
+            onSelect={handleSelectSaved}
+            onRemoveFavorite={handleRemoveFavorite}
+            onClearHistory={handleClearHistory}
+          />
         </div>
       </main>
     </div>

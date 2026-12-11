@@ -1,10 +1,12 @@
 import React from 'react';
-import { Search } from 'lucide-react';
+import { BookOpen, Search, Sparkles } from 'lucide-react';
 import { bibleBookList, bibleBooksById } from '../data/books';
 import { getBookName } from '../data/bookTranslations';
 import { bibleVersionsByLanguage, getDefaultBibleVersion } from '../data/bibleVersions';
+import { featuredVerses } from '../data/featuredVerses';
 import { translations } from '../data/translations';
 import { BibleLanguage, SearchFormData } from '../types/bible';
+import { parseBibleReference } from '../utils/parseReference';
 
 interface SearchFormProps {
   onSearch: (data: SearchFormData) => void;
@@ -24,6 +26,8 @@ export function SearchForm({
   language,
   activeVerse,
 }: SearchFormProps) {
+  const [quickQuery, setQuickQuery] = React.useState('');
+  const [quickError, setQuickError] = React.useState<string | null>(null);
   const [bookId, setBookId] = React.useState<string>(bibleBookList[0].id);
   const [translationId, setTranslationId] = React.useState<string>(
     () => getDefaultBibleVersion(language).id
@@ -62,7 +66,29 @@ export function SearchForm({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleQuickSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = parseBibleReference(quickQuery);
+    if (!parsed) {
+      setQuickError(t.quickSearchError);
+      return;
+    }
+
+    setQuickError(null);
+    setValidationError(null);
+    setBookId(parsed.bookId);
+    setChapterInput(String(parsed.chapter));
+    setVerseInput(String(parsed.verse));
+    onSearch({
+      bookId: parsed.bookId,
+      chapter: parsed.chapter,
+      verse: parsed.verse,
+      language,
+      translationId,
+    });
+  };
+
+  const handleGuidedSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const chapter = Number.parseInt(chapterInput, 10);
     const verse = Number.parseInt(verseInput, 10);
@@ -79,6 +105,7 @@ export function SearchForm({
     }
 
     setValidationError(null);
+    setQuickError(null);
     onSearch({
       bookId,
       chapter,
@@ -88,14 +115,74 @@ export function SearchForm({
     });
   };
 
+  const handleFeaturedClick = (refBookId: string, refChapter: number, refVerse: number) => {
+    setQuickError(null);
+    setValidationError(null);
+    setQuickQuery('');
+    setBookId(refBookId);
+    setChapterInput(String(refChapter));
+    setVerseInput(String(refVerse));
+    onSearch({
+      bookId: refBookId,
+      chapter: refChapter,
+      verse: refVerse,
+      language,
+      translationId,
+    });
+  };
+
   return (
-    <form onSubmit={handleSubmit} className="w-full max-w-lg space-y-4">
-      <div className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
+    <div className="w-full max-w-3xl mx-auto bg-white dark:bg-slate-800/95 rounded-2xl shadow-lg shadow-slate-200/60 dark:shadow-black/30 border border-slate-200/80 dark:border-slate-700/80 p-5 sm:p-7 space-y-6 transition-colors duration-200">
+      {/* Búsqueda rápida por cita */}
+      <form onSubmit={handleQuickSearch} className="space-y-2">
+        <label
+          htmlFor="quick-search"
+          className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+        >
+          {t.quickSearchLabel}
+        </label>
+        <div className="relative flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
+              aria-hidden="true"
+            />
+            <input
+              id="quick-search"
+              type="text"
+              value={quickQuery}
+              onChange={(e) => {
+                setQuickQuery(e.target.value);
+                if (quickError) setQuickError(null);
+              }}
+              placeholder={t.quickSearchPlaceholder}
+              className="block w-full rounded-xl border-slate-300 dark:border-slate-600 bg-slate-50/70 dark:bg-slate-900/60 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 ps-10 pe-4 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={isLoading || !quickQuery.trim()}
+            className="shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold text-indigo-700 dark:text-indigo-200 bg-indigo-50 dark:bg-indigo-900/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/80 border border-indigo-200/80 dark:border-indigo-700/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          >
+            {t.search}
+          </button>
+        </div>
+        {quickError && (
+          <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+            {quickError}
+          </p>
+        )}
+      </form>
+
+      <div className="border-t border-slate-200/70 dark:border-slate-700/70" />
+
+      {/* Selector guiado */}
+      <form onSubmit={handleGuidedSubmit} className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+          <div className="sm:col-span-4">
             <label
               htmlFor="book"
-              className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+              className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1"
             >
               {t.book}
             </label>
@@ -103,7 +190,7 @@ export function SearchForm({
               id="book"
               value={bookId}
               onChange={(e) => handleBookChange(e.target.value)}
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 bg-white dark:bg-gray-800 dark:text-gray-200 dark:border-gray-600 sm:text-sm"
+              className="block w-full rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900/70 text-slate-900 dark:text-slate-100 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm py-2.5"
             >
               {bibleBookList.map((book) => (
                 <option key={book.id} value={book.id}>
@@ -113,10 +200,10 @@ export function SearchForm({
             </select>
           </div>
 
-          <div>
+          <div className="sm:col-span-4">
             <label
               htmlFor="version"
-              className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+              className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1"
             >
               {t.version}
             </label>
@@ -124,7 +211,7 @@ export function SearchForm({
               id="version"
               value={translationId}
               onChange={(e) => setTranslationId(e.target.value)}
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 bg-white dark:bg-gray-800 dark:text-gray-200 dark:border-gray-600 sm:text-sm"
+              className="block w-full rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900/70 text-slate-900 dark:text-slate-100 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm py-2.5"
             >
               {versions.map((version) => (
                 <option key={version.id} value={version.id}>
@@ -133,76 +220,107 @@ export function SearchForm({
               ))}
             </select>
           </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:col-span-4">
+            <div>
+              <label
+                htmlFor="chapter"
+                className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1"
+              >
+                {t.chapter} (1–{selectedBook.chapters})
+              </label>
+              <input
+                type="number"
+                id="chapter"
+                min={1}
+                max={selectedBook.chapters}
+                required
+                value={chapterInput}
+                onChange={(e) => {
+                  setChapterInput(e.target.value);
+                  setValidationError(null);
+                }}
+                className="block w-full rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900/70 text-slate-900 dark:text-slate-100 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm py-2.5"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="verse"
+                className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1"
+              >
+                {t.verse}
+              </label>
+              <input
+                type="number"
+                id="verse"
+                min={1}
+                required
+                value={verseInput}
+                onChange={(e) => {
+                  setVerseInput(e.target.value);
+                  setValidationError(null);
+                }}
+                className="block w-full rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900/70 text-slate-900 dark:text-slate-100 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm py-2.5"
+              />
+            </div>
+          </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label
-              htmlFor="chapter"
-              className="block text-sm font-medium text-gray-700 dark:text-gray-300"
-            >
-              {t.chapter} (1–{selectedBook.chapters})
-            </label>
-            <input
-              type="number"
-              id="chapter"
-              min={1}
-              max={selectedBook.chapters}
-              required
-              value={chapterInput}
-              onChange={(e) => {
-                setChapterInput(e.target.value);
-                setValidationError(null);
-              }}
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 bg-white dark:bg-gray-800 dark:text-gray-200 dark:border-gray-600 sm:text-sm"
-            />
-          </div>
+        {validationError && (
+          <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+            {validationError}
+          </p>
+        )}
 
-          <div>
-            <label
-              htmlFor="verse"
-              className="block text-sm font-medium text-gray-700 dark:text-gray-300"
-            >
-              {t.verse}
-            </label>
-            <input
-              type="number"
-              id="verse"
-              min={1}
-              required
-              value={verseInput}
-              onChange={(e) => {
-                setVerseInput(e.target.value);
-                setValidationError(null);
-              }}
-              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 bg-white dark:bg-gray-800 dark:text-gray-200 dark:border-gray-600 sm:text-sm"
-            />
-          </div>
-        </div>
-      </div>
-
-      {validationError && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-          {validationError}
-        </p>
-      )}
-
-      <div className="pt-2">
         <button
           type="submit"
           disabled={isLoading}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2 border border-transparent rounded-md shadow-sm text-base font-medium text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-offset-gray-900 transition-colors duration-200 disabled:opacity-50"
+          className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-xl shadow-sm shadow-indigo-500/20 text-sm sm:text-base font-semibold text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-offset-slate-800 transition-colors disabled:opacity-50"
         >
           {isLoading ? (
             <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white" />
           ) : (
             <>
-              <Search className="w-5 h-5" aria-hidden="true" />
+              <BookOpen className="w-4 h-4" aria-hidden="true" />
               <span>{t.search}</span>
             </>
           )}
         </button>
+      </form>
+
+      {/* Chips de versículos sugeridos */}
+      <div className="pt-1">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 mb-2.5">
+          <Sparkles className="w-3.5 h-3.5 text-indigo-500" aria-hidden="true" />
+          <span>{t.popularVerses}</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {featuredVerses.map((item) => {
+            const label = `${getBookName(item.bookId, language)} ${item.chapter}:${item.verse}`;
+            const isActive =
+              activeVerse?.bookId === item.bookId &&
+              activeVerse?.chapter === item.chapter &&
+              activeVerse?.verse === item.verse;
+
+            return (
+              <button
+                key={`${item.bookId}-${item.chapter}-${item.verse}`}
+                type="button"
+                disabled={isLoading}
+                onClick={() => handleFeaturedClick(item.bookId, item.chapter, item.verse)}
+                className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                  isActive
+                    ? 'bg-indigo-600 text-white border-indigo-600 dark:bg-indigo-500 dark:border-indigo-500'
+                    : 'bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400 hover:text-indigo-600 dark:hover:border-indigo-500 dark:hover:text-indigo-300'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
       </div>
-    </form>
+    </div>
   );
 }

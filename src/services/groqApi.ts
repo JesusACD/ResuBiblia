@@ -1,7 +1,36 @@
 import { BibleLanguage, VerseAnalysis } from '../types/bible';
 import { ApiError, BibleApiErrorCode } from './bibleApi';
+import { loadCachedAnalysis, storeCachedAnalysis } from '../utils/storage';
 
 const analysisCache = new Map<string, VerseAnalysis>();
+
+export function buildAnalysisCacheKey(
+  bookId: string,
+  chapter: number,
+  verse: number,
+  language: BibleLanguage
+): string {
+  return `${language}:${bookId.trim().toUpperCase()}:${chapter}:${verse}`;
+}
+
+export function getCachedVerseAnalysis(
+  bookId: string,
+  chapter: number,
+  verse: number,
+  language: BibleLanguage
+): VerseAnalysis | null {
+  const cacheKey = buildAnalysisCacheKey(bookId, chapter, verse, language);
+  const mem = analysisCache.get(cacheKey);
+  if (mem) return mem;
+
+  const persisted = loadCachedAnalysis(cacheKey);
+  if (persisted) {
+    analysisCache.set(cacheKey, persisted);
+    return persisted;
+  }
+
+  return null;
+}
 
 export function clearAnalysisCache(): void {
   analysisCache.clear();
@@ -17,8 +46,8 @@ export async function getVerseAnalysis(
   signal?: AbortSignal
 ): Promise<VerseAnalysis> {
   const normalizedBookId = bookId.trim().toUpperCase();
-  const cacheKey = `${language}:${normalizedBookId}:${chapter}:${verse}`;
-  const cached = analysisCache.get(cacheKey);
+  const cacheKey = buildAnalysisCacheKey(normalizedBookId, chapter, verse, language);
+  const cached = getCachedVerseAnalysis(normalizedBookId, chapter, verse, language);
   if (cached) {
     return cached;
   }
@@ -63,5 +92,6 @@ export async function getVerseAnalysis(
 
   const data = (await response.json()) as VerseAnalysis;
   analysisCache.set(cacheKey, data);
+  storeCachedAnalysis(cacheKey, data);
   return data;
 }
