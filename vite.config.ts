@@ -7,6 +7,7 @@ import {
   fetchVerseFromApi,
   isValidLanguage,
 } from './server/bibleHandlers';
+import { synthesizeSpeech } from './server/ttsHandler';
 
 function readRequestBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -96,6 +97,44 @@ function apiDevMiddleware(env: Record<string, string>): Plugin {
             ? result.data
             : { error: result.error, code: result.code }
         );
+        return;
+      }
+
+      if (parsedUrl.pathname === '/api/tts') {
+        if (req.method !== 'POST') {
+          sendJson(res, 405, { error: 'Method not allowed' });
+          return;
+        }
+
+        let body: Record<string, unknown>;
+        try {
+          const raw = await readRequestBody(req);
+          body = JSON.parse(raw) as Record<string, unknown>;
+        } catch {
+          sendJson(res, 400, { error: 'Invalid JSON body' });
+          return;
+        }
+
+        if (!isValidLanguage(body.language)) {
+          sendJson(res, 400, { error: 'Unsupported language' });
+          return;
+        }
+
+        const result = await synthesizeSpeech({
+          text: String(body.text ?? ''),
+          language: body.language,
+          voiceId: typeof body.voiceId === 'string' ? body.voiceId : undefined,
+        });
+
+        if (result.status === 200 && result.audio) {
+          res.statusCode = 200;
+          res.setHeader('Content-Type', result.contentType ?? 'audio/mpeg');
+          res.setHeader('Cache-Control', 'public, max-age=86400');
+          res.end(result.audio);
+          return;
+        }
+
+        sendJson(res, result.status, { error: result.error });
         return;
       }
 

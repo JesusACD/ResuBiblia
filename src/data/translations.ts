@@ -48,6 +48,19 @@ export interface Translations {
   studyDailyVerse: string;
   loadingDailyVerse: string;
   close: string;
+  listen: string;
+  listenAnalysis: string;
+  loadingAudio: string;
+  voiceLabel: string;
+  neuralVoicesGroup: string;
+  browserVoicesGroup: string;
+  pauseAudio: string;
+  resumeAudio: string;
+  stopAudio: string;
+  speechSpeed: string;
+  decreaseFontSize: string;
+  increaseFontSize: string;
+  readingSize: string;
   favorite: string;
   favorited: string;
   favoritesTab: string;
@@ -126,6 +139,19 @@ export const translations: Record<BibleLanguage, Translations> = {
     studyDailyVerse: 'Study this verse',
     loadingDailyVerse: 'Loading Verse of the Day...',
     close: 'Close',
+    listen: 'Listen',
+    listenAnalysis: 'Listen',
+    loadingAudio: 'Preparing voice...',
+    voiceLabel: 'Voice',
+    neuralVoicesGroup: 'Neural Voices (HD)',
+    browserVoicesGroup: 'Browser Voices',
+    pauseAudio: 'Pause',
+    resumeAudio: 'Resume',
+    stopAudio: 'Stop',
+    speechSpeed: 'Speed',
+    decreaseFontSize: 'Decrease text size',
+    increaseFontSize: 'Increase text size',
+    readingSize: 'Text size',
     favorite: 'Save',
     favorited: 'Saved',
     favoritesTab: 'Favorites',
@@ -203,6 +229,19 @@ export const translations: Record<BibleLanguage, Translations> = {
     studyDailyVerse: 'Estudiar este versículo',
     loadingDailyVerse: 'Cargando versículo del día...',
     close: 'Cerrar',
+    listen: 'Escuchar',
+    listenAnalysis: 'Escuchar',
+    loadingAudio: 'Preparando voz...',
+    voiceLabel: 'Voz',
+    neuralVoicesGroup: 'Voces Neurales (HD)',
+    browserVoicesGroup: 'Voces del navegador',
+    pauseAudio: 'Pausar',
+    resumeAudio: 'Reanudar',
+    stopAudio: 'Detener',
+    speechSpeed: 'Velocidad',
+    decreaseFontSize: 'Reducir tamaño de texto',
+    increaseFontSize: 'Aumentar tamaño de texto',
+    readingSize: 'Tamaño de lectura',
     favorite: 'Guardar',
     favorited: 'Guardado',
     favoritesTab: 'Favoritos',
@@ -280,6 +319,19 @@ export const translations: Record<BibleLanguage, Translations> = {
     studyDailyVerse: 'Estudar este versículo',
     loadingDailyVerse: 'Carregando versículo do dia...',
     close: 'Fechar',
+    listen: 'Ouvir',
+    listenAnalysis: 'Ouvir',
+    loadingAudio: 'Preparando voz...',
+    voiceLabel: 'Voz',
+    neuralVoicesGroup: 'Vozes Neurais (HD)',
+    browserVoicesGroup: 'Vozes do navegador',
+    pauseAudio: 'Pausar',
+    resumeAudio: 'Retomar',
+    stopAudio: 'Parar',
+    speechSpeed: 'Velocidade',
+    decreaseFontSize: 'Diminuir tamanho do texto',
+    increaseFontSize: 'Aumentar tamanho do texto',
+    readingSize: 'Tamanho da leitura',
     favorite: 'Salvar',
     favorited: 'Salvo',
     favoritesTab: 'Favoritos',
@@ -357,6 +409,19 @@ export const translations: Record<BibleLanguage, Translations> = {
     studyDailyVerse: 'دراسة هذه الآية',
     loadingDailyVerse: 'جاري تحميل آية اليوم...',
     close: 'إغلاق',
+    listen: 'استماع',
+    listenAnalysis: 'استماع',
+    loadingAudio: 'جاري تجهيز الصوت...',
+    voiceLabel: 'الصوت',
+    neuralVoicesGroup: 'أصوات عصبية (HD)',
+    browserVoicesGroup: 'أصوات المتصفح',
+    pauseAudio: 'إيقاف مؤقت',
+    resumeAudio: 'متابعة',
+    stopAudio: 'إيقاف',
+    speechSpeed: 'السرعة',
+    decreaseFontSize: 'تصغير حجم الخط',
+    increaseFontSize: 'تكبير حجم الخط',
+    readingSize: 'حجم النص',
     favorite: 'حفظ',
     favorited: 'محفوظة',
     favoritesTab: 'المفضلة',
@@ -434,6 +499,19 @@ export const translations: Record<BibleLanguage, Translations> = {
     studyDailyVerse: '研读此经文',
     loadingDailyVerse: '正在加载每日经文...',
     close: '关闭',
+    listen: '朗读',
+    listenAnalysis: '朗读',
+    loadingAudio: '正在准备语音...',
+    voiceLabel: '语音',
+    neuralVoicesGroup: '神经网络语音 (HD)',
+    browserVoicesGroup: '浏览器内置语音',
+    pauseAudio: '暂停',
+    resumeAudio: '继续',
+    stopAudio: '停止',
+    speechSpeed: '语速',
+    decreaseFontSize: '减小字体',
+    increaseFontSize: '增大字体',
+    readingSize: '字体大小',
     favorite: '收藏',
     favorited: '已收藏',
     favoritesTab: '收藏夹',

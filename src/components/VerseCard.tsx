@@ -14,9 +14,13 @@ import {
   Landmark,
   Lightbulb,
   Loader2,
+  Pause,
+  Play,
   RefreshCw,
   Share2,
   Sparkles,
+  Square,
+  Volume2,
   X,
 } from 'lucide-react';
 import { BibleChapter, BibleLanguage, BibleVerse, VerseAnalysis } from '../types/bible';
@@ -28,8 +32,19 @@ import {
   getDefaultComparisonVersion,
   getOrderedComparisonGroups,
 } from '../data/bibleVersions';
+import { neuralVoicesByLanguage } from '../data/ttsVoices';
 import { translations } from '../data/translations';
 import { formatVerseRefRange } from '../utils/storage';
+import {
+  loadReadingFontSize,
+  PASSAGE_FONT_CLASSES,
+  READING_FONT_SIZES,
+  ReadingFontSize,
+  saveReadingFontSize,
+  SPEECH_RATES,
+  stepReadingFontSize,
+} from '../utils/readingPreferences';
+import { useSpeechReader } from '../hooks/useSpeechReader';
 import { VerseImageModal } from './VerseImageModal';
 
 interface VerseCardProps {
@@ -43,21 +58,24 @@ interface VerseCardProps {
 
 function PassageText({
   verse,
+  fontSize,
   compact = false,
 }: {
   verse: BibleVerse;
+  fontSize: ReadingFontSize;
   compact?: boolean;
 }) {
   const isRange = Boolean(verse.verses && verse.verses.length > 1);
   const textDir = verse.language === 'ar' ? 'rtl' : 'ltr';
+  const sizeClass = compact
+    ? PASSAGE_FONT_CLASSES[fontSize].compact
+    : PASSAGE_FONT_CLASSES[fontSize].standard;
 
   if (isRange && verse.verses) {
     return (
       <p
         dir={textDir}
-        className={`font-serif leading-relaxed text-slate-800 dark:text-slate-100 space-x-1 ${
-          compact ? 'text-base sm:text-lg' : 'text-lg sm:text-xl'
-        }`}
+        className={`font-serif leading-relaxed text-slate-800 dark:text-slate-100 space-x-1 transition-all duration-150 ${sizeClass}`}
       >
         {verse.verses.map((v) => (
           <span key={v.number} className="inline">
@@ -74,9 +92,7 @@ function PassageText({
   return (
     <p
       dir={textDir}
-      className={`font-serif leading-relaxed text-slate-800 dark:text-slate-100 ${
-        compact ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl'
-      }`}
+      className={`font-serif leading-relaxed text-slate-800 dark:text-slate-100 transition-all duration-150 ${sizeClass}`}
     >
       “{verse.text}”
     </p>
@@ -99,6 +115,15 @@ export function VerseCard({
   const [copiedLink, setCopiedLink] = React.useState(false);
   const [copiedAnalysis, setCopiedAnalysis] = React.useState(false);
   const [showImageModal, setShowImageModal] = React.useState(false);
+
+  // Reading font size preference
+  const [fontSize, setFontSize] = React.useState<ReadingFontSize>(() =>
+    loadReadingFontSize()
+  );
+
+  // Read aloud (Hybrid Neural TTS + smart browser fallback)
+  const speech = useSpeechReader(language);
+  const neuralVoices = neuralVoicesByLanguage[language];
 
   // Full chapter reader state
   const [showChapter, setShowChapter] = React.useState(false);
@@ -127,10 +152,31 @@ export function VerseCard({
   const canGoPrevious = verse.verse > 1;
   const canGoNext = verse.totalVerses > 0 && lastVerseInSelection < verse.totalVerses;
 
+  const canDecreaseFont = fontSize !== READING_FONT_SIZES[0];
+  const canIncreaseFont = fontSize !== READING_FONT_SIZES[READING_FONT_SIZES.length - 1];
+  const fontClasses = PASSAGE_FONT_CLASSES[fontSize];
+
+  const isSpeakingPassage =
+    speech.status !== 'idle' && speech.activeSource === 'passage';
+  const isLoadingPassageAudio =
+    speech.status === 'loading' && speech.activeSource === 'passage';
+  const isSpeakingAnalysis =
+    speech.status !== 'idle' && speech.activeSource === 'analysis';
+  const isLoadingAnalysisAudio =
+    speech.status === 'loading' && speech.activeSource === 'analysis';
+
   const comparisonGroups = React.useMemo(
     () => getOrderedComparisonGroups(language, verse.translationId),
     [language, verse.translationId]
   );
+
+  const handleStepFont = (delta: -1 | 1) => {
+    setFontSize((current) => {
+      const next = stepReadingFontSize(current, delta);
+      saveReadingFontSize(next);
+      return next;
+    });
+  };
 
   // Ensure compared translation never duplicates the primary version
   React.useEffect(() => {
@@ -140,8 +186,10 @@ export function VerseCard({
     }
   }, [compareTranslationId, language, verse.translationId]);
 
-  // On verse/range/language change: abort pending AI requests and ONLY restore local cache (0 tokens)
+  // On verse/range/language change: stop audio, abort pending AI requests, and ONLY restore local cache (0 tokens)
+  const stopSpeech = speech.stop;
   React.useEffect(() => {
+    stopSpeech();
     abortRef.current?.abort();
     abortRef.current = null;
     setLoading(false);
@@ -163,7 +211,7 @@ export function VerseCard({
     return () => {
       abortRef.current?.abort();
     };
-  }, [verse.bookId, verse.chapter, verse.verse, verse.endVerse, language]);
+  }, [verse.bookId, verse.chapter, verse.verse, verse.endVerse, language, stopSpeech]);
 
   // Fetch parallel comparison version whenever comparison is active or passage/version changes
   React.useEffect(() => {
@@ -296,6 +344,38 @@ export function VerseCard({
     }
   }, [showChapter, chapterData, verse.verse]);
 
+  const handleListenPassage = () => {
+    if (isLoadingPassageAudio) {
+      speech.stop();
+      return;
+    }
+    if (isSpeakingPassage) {
+      speech.togglePause();
+      return;
+    }
+    const spokenText = `${displayBookName} ${verse.chapter}, ${rangeLabel}. ${verse.text}`;
+    speech.speak(spokenText, language, 'passage');
+  };
+
+  const handleListenAnalysis = () => {
+    if (!analysis) return;
+    if (isLoadingAnalysisAudio) {
+      speech.stop();
+      return;
+    }
+    if (isSpeakingAnalysis) {
+      speech.togglePause();
+      return;
+    }
+    const spokenText = [
+      `${t.summary}. ${analysis.summary}`,
+      `${t.historicalContext}. ${analysis.explanation.historical}`,
+      `${t.culturalAspects}. ${analysis.explanation.cultural}`,
+      `${t.practicalApplications}. ${analysis.explanation.practical}`,
+    ].join(' ');
+    speech.speak(spokenText, language, 'analysis');
+  };
+
   const handleGenerateAnalysis = async () => {
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -407,7 +487,7 @@ export function VerseCard({
     <article className="w-full max-w-3xl mx-auto bg-white dark:bg-slate-800/95 rounded-2xl shadow-lg shadow-slate-200/60 dark:shadow-black/30 border border-slate-200/80 dark:border-slate-700/80 overflow-hidden transition-colors duration-200">
       {/* Cabecera y Texto del Versículo / Pasaje */}
       <div className="p-6 sm:p-8 border-b border-slate-200/80 dark:border-slate-700/80 bg-gradient-to-br from-white via-white to-indigo-50/40 dark:from-slate-800 dark:via-slate-800 dark:to-indigo-950/20">
-        <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
+        <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
@@ -501,6 +581,149 @@ export function VerseCard({
           </div>
         </div>
 
+        {/* Barra de lectura: Voz alta + Control de tamaño A- / A+ */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 py-2.5 px-3 rounded-xl bg-slate-100/80 dark:bg-slate-900/55 border border-slate-200/70 dark:border-slate-700/60 mb-5">
+          {/* Controles de lectura en voz alta */}
+          {speech.isSupported ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleListenPassage}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                  isSpeakingPassage
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-300 border border-slate-200/80 dark:border-slate-700'
+                }`}
+              >
+                {isLoadingPassageAudio ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                    <span>{t.loadingAudio}</span>
+                  </>
+                ) : isSpeakingPassage ? (
+                  speech.status === 'paused' ? (
+                    <>
+                      <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                      <span>{t.resumeAudio}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Pause className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                      <span>{t.pauseAudio}</span>
+                    </>
+                  )
+                ) : (
+                  <>
+                    <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.listen}</span>
+                  </>
+                )}
+              </button>
+
+              {isSpeakingPassage && !isLoadingPassageAudio && (
+                <button
+                  type="button"
+                  onClick={speech.stop}
+                  aria-label={t.stopAudio}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 border border-slate-200/80 dark:border-slate-700 transition-colors"
+                >
+                  <Square className="w-3 h-3 fill-current" aria-hidden="true" />
+                  <span>{t.stopAudio}</span>
+                </button>
+              )}
+
+              {/* Selector de voz (Neural HD + voces del navegador ordenadas por calidad) */}
+              <div className="relative">
+                <label htmlFor="tts-voice-select" className="sr-only">
+                  {t.voiceLabel}
+                </label>
+                <select
+                  id="tts-voice-select"
+                  value={speech.selectedVoiceId}
+                  onChange={(e) => speech.setSelectedVoiceId(e.target.value)}
+                  className="appearance-none bg-none h-[30px] max-w-[185px] rounded-lg border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium ps-2.5 pe-7 py-0 focus:border-indigo-500 focus:ring-indigo-500"
+                >
+                  <optgroup label={t.neuralVoicesGroup}>
+                    {neuralVoices.map((voice) => (
+                      <option key={voice.id} value={`neural:${voice.id}`}>
+                        {voice.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                  {speech.browserVoices.length > 0 && (
+                    <optgroup label={t.browserVoicesGroup}>
+                      {speech.browserVoices.map((voice) => (
+                        <option key={voice.voiceURI} value={`browser:${voice.voiceURI}`}>
+                          {voice.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400"
+                  aria-hidden="true"
+                />
+              </div>
+
+              {/* Selector de velocidad */}
+              <div
+                role="group"
+                aria-label={t.speechSpeed}
+                className="inline-flex items-center rounded-lg bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 p-0.5 ms-1"
+              >
+                {SPEECH_RATES.map((rateOption) => {
+                  const active = speech.rate === rateOption;
+                  return (
+                    <button
+                      key={rateOption}
+                      type="button"
+                      onClick={() => speech.setRate(rateOption)}
+                      aria-pressed={active}
+                      className={`px-2 py-1 rounded-md text-[11px] font-semibold tabular-nums transition-colors ${
+                        active
+                          ? 'bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300'
+                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      {rateOption}×
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div />
+          )}
+
+          {/* Control de tamaño de fuente A- / A+ */}
+          <div
+            role="group"
+            aria-label={t.readingSize}
+            className="inline-flex items-center rounded-lg bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 p-0.5 ms-auto"
+          >
+            <button
+              type="button"
+              onClick={() => handleStepFont(-1)}
+              disabled={!canDecreaseFont}
+              aria-label={t.decreaseFontSize}
+              className="px-2.5 py-1 rounded-md text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+            >
+              A-
+            </button>
+            <span className="h-3.5 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => handleStepFont(1)}
+              disabled={!canIncreaseFont}
+              aria-label={t.increaseFontSize}
+              className="px-2.5 py-1 rounded-md text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+            >
+              A+
+            </button>
+          </div>
+        </div>
+
         {/* Vista única o comparación paralela de 2 versiones */}
         {showCompare ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-4">
@@ -512,7 +735,7 @@ export function VerseCard({
                 </span>
               </div>
               <blockquote className="ps-4 border-s-4 border-indigo-500/80 dark:border-indigo-400/80 flex-1">
-                <PassageText verse={verse} compact />
+                <PassageText verse={verse} fontSize={fontSize} compact />
               </blockquote>
             </div>
 
@@ -565,14 +788,14 @@ export function VerseCard({
                     {compareError}
                   </p>
                 ) : comparedVerse ? (
-                  <PassageText verse={comparedVerse} compact />
+                  <PassageText verse={comparedVerse} fontSize={fontSize} compact />
                 ) : null}
               </blockquote>
             </div>
           </div>
         ) : (
           <blockquote className="relative ps-5 border-s-4 border-indigo-500/80 dark:border-indigo-400/80 my-4">
-            <PassageText verse={verse} />
+            <PassageText verse={verse} fontSize={fontSize} />
           </blockquote>
         )}
 
@@ -658,7 +881,7 @@ export function VerseCard({
                     ref={isFirstHighlighted ? activeChapterVerseRef : undefined}
                     type="button"
                     onClick={() => onNavigateVerse?.(entry.number)}
-                    className={`w-full text-start px-3 py-2 rounded-lg text-sm leading-relaxed transition-colors ${
+                    className={`w-full text-start px-3 py-2 rounded-lg leading-relaxed transition-colors ${
                       isHighlighted
                         ? 'bg-indigo-100/80 dark:bg-indigo-900/40 text-slate-900 dark:text-white ring-1 ring-indigo-300 dark:ring-indigo-700'
                         : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/80'
@@ -667,7 +890,7 @@ export function VerseCard({
                     <span className="inline-block min-w-[1.75rem] font-semibold tabular-nums text-xs text-indigo-600 dark:text-indigo-400">
                       {entry.number}
                     </span>
-                    <span className="font-serif text-[15px]">{entry.text}</span>
+                    <span className={`font-serif ${fontClasses.chapter}`}>{entry.text}</span>
                   </button>
                 );
               })}
@@ -727,23 +950,75 @@ export function VerseCard({
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={handleCopyAnalysis}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700/70 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-              >
-                {copiedAnalysis ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {speech.isSupported && (
                   <>
-                    <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                    <span>{t.copiedAnalysis}</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>{t.copyAnalysis}</span>
+                    <button
+                      type="button"
+                      onClick={handleListenAnalysis}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                        isSpeakingAnalysis
+                          ? 'bg-indigo-600 border-indigo-600 text-white'
+                          : 'border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700/70 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      {isLoadingAnalysisAudio ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                          <span>{t.loadingAudio}</span>
+                        </>
+                      ) : isSpeakingAnalysis ? (
+                        speech.status === 'paused' ? (
+                          <>
+                            <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                            <span>{t.resumeAudio}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Pause className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                            <span>{t.pauseAudio}</span>
+                          </>
+                        )
+                      ) : (
+                        <>
+                          <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{t.listenAnalysis}</span>
+                        </>
+                      )}
+                    </button>
+
+                    {isSpeakingAnalysis && !isLoadingAnalysisAudio && (
+                      <button
+                        type="button"
+                        onClick={speech.stop}
+                        aria-label={t.stopAudio}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700/70 text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 transition-colors"
+                      >
+                        <Square className="w-3 h-3 fill-current" aria-hidden="true" />
+                        <span>{t.stopAudio}</span>
+                      </button>
+                    )}
                   </>
                 )}
-              </button>
+
+                <button
+                  type="button"
+                  onClick={handleCopyAnalysis}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700/70 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                >
+                  {copiedAnalysis ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <span>{t.copiedAnalysis}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>{t.copyAnalysis}</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             {/* Resumen destacado */}
@@ -751,7 +1026,9 @@ export function VerseCard({
               <h4 className="text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 mb-2">
                 {t.summary}
               </h4>
-              <p className="text-base text-slate-800 dark:text-slate-100 leading-relaxed">
+              <p
+                className={`text-slate-800 dark:text-slate-100 leading-relaxed ${fontClasses.analysis}`}
+              >
                 {analysis.summary}
               </p>
             </div>
@@ -770,7 +1047,9 @@ export function VerseCard({
                       {t.historicalContext}
                     </h5>
                   </div>
-                  <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
+                  <p
+                    className={`text-slate-700 dark:text-slate-300 leading-relaxed ${fontClasses.analysis}`}
+                  >
                     {analysis.explanation.historical}
                   </p>
                 </section>
@@ -782,7 +1061,9 @@ export function VerseCard({
                       {t.culturalAspects}
                     </h5>
                   </div>
-                  <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
+                  <p
+                    className={`text-slate-700 dark:text-slate-300 leading-relaxed ${fontClasses.analysis}`}
+                  >
                     {analysis.explanation.cultural}
                   </p>
                 </section>
@@ -794,7 +1075,9 @@ export function VerseCard({
                       {t.practicalApplications}
                     </h5>
                   </div>
-                  <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
+                  <p
+                    className={`text-slate-700 dark:text-slate-300 leading-relaxed ${fontClasses.analysis}`}
+                  >
                     {analysis.explanation.practical}
                   </p>
                 </section>
@@ -827,6 +1110,7 @@ export function VerseCard({
           </div>
         )}
       </div>
+
       {showImageModal && (
         <VerseImageModal
           verse={verse}
