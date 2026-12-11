@@ -34,10 +34,16 @@ html.dark {
   }
 
   select {
-    @apply px-3 py-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-white;
+    appearance: none;
+    -webkit-appearance: none;
+    @apply px-3 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100;
+  }
+
+  select::picker-icon {
+    display: none;
   }
 
   select option {
-    @apply bg-white dark:bg-gray-800 text-gray-900 dark:text-white;
+    @apply bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100;
   }
 }
