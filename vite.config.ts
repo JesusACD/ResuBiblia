@@ -1,10 +1,132 @@
-import { defineConfig } from 'vite';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import {
+  fetchAnalysisFromGroq,
+  fetchVerseFromApi,
+  isValidLanguage,
+} from './server/bibleHandlers';
 
-// https://vitejs.dev/config/
-export default defineConfig({
-  plugins: [react()],
-  optimizeDeps: {
-    exclude: ['lucide-react'],
-  },
+function readRequestBody(req: IncomingMessage): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown) {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.end(JSON.stringify(body));
+}
+
+function apiDevMiddleware(env: Record<string, string>): Plugin {
+  const register = (middlewares: {
+    use: (
+      handler: (
+        req: IncomingMessage,
+        res: ServerResponse,
+        next: () => void
+      ) => void
+    ) => void;
+  }) => {
+    middlewares.use(async (req, res, next) => {
+      if (!req.url) return next();
+
+      const parsedUrl = new URL(req.url, 'http://localhost');
+
+      if (parsedUrl.pathname === '/api/verse') {
+        if (req.method !== 'GET') {
+          sendJson(res, 405, { error: 'Method not allowed' });
+          return;
+        }
+
+        const languageParam = parsedUrl.searchParams.get('language') ?? 'es';
+        if (!isValidLanguage(languageParam)) {
+          sendJson(res, 400, { error: 'Unsupported language', code: 'BAD_REQUEST' });
+          return;
+        }
+
+        const result = await fetchVerseFromApi({
+          bookId: parsedUrl.searchParams.get('bookId') ?? '',
+          chapter: Number(parsedUrl.searchParams.get('chapter')),
+          verse: Number(parsedUrl.searchParams.get('verse')),
+          language: languageParam,
+          translationId: parsedUrl.searchParams.get('translationId') ?? undefined,
+        });
+
+        sendJson(
+          res,
+          result.status,
+          result.status === 200
+            ? result.data
+            : { error: result.error, code: result.code }
+        );
+        return;
+      }
+
+      if (parsedUrl.pathname === '/api/analyze') {
+        if (req.method !== 'POST') {
+          sendJson(res, 405, { error: 'Method not allowed' });
+          return;
+        }
+
+        let body: Record<string, unknown>;
+        try {
+          const raw = await readRequestBody(req);
+          body = JSON.parse(raw) as Record<string, unknown>;
+        } catch {
+          sendJson(res, 400, { error: 'Invalid JSON body', code: 'BAD_REQUEST' });
+          return;
+        }
+
+        if (!isValidLanguage(body.language)) {
+          sendJson(res, 400, { error: 'Unsupported language', code: 'BAD_REQUEST' });
+          return;
+        }
+
+        const result = await fetchAnalysisFromGroq({
+          bookId: String(body.bookId ?? ''),
+          book: typeof body.book === 'string' ? body.book : undefined,
+          chapter: Number(body.chapter),
+          verse: Number(body.verse),
+          text: String(body.text ?? ''),
+          language: body.language,
+          apiKey: env.GROQ_API_KEY || env.VITE_GROQ_API_KEY,
+          model: env.GROQ_MODEL,
+        });
+
+        sendJson(
+          res,
+          result.status,
+          result.status === 200
+            ? result.data
+            : { error: result.error, code: result.code }
+        );
+        return;
+      }
+
+      next();
+    });
+  };
+
+  return {
+    name: 'resubiblia-api-proxy',
+    configureServer(server) {
+      register(server.middlewares);
+    },
+    configurePreviewServer(server) {
+      register(server.middlewares);
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '');
+
+  return {
+    plugins: [react(), apiDevMiddleware(env)],
+  };
 });

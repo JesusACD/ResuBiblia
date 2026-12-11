@@ -1,0 +1,250 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  DEFAULT_GROQ_MODEL,
+  extractHelloAoVerseText,
+  fetchAnalysisFromGroq,
+  fetchVerseFromApi,
+  parseVerseAnalysisJson,
+} from './bibleHandlers';
+
+describe('extractHelloAoVerseText', () => {
+  it('joins plain strings and poem/text objects while ignoring footnotes', () => {
+    const content = [
+      { text: 'The LORD is my shepherd;', poem: 1 },
+      { noteId: 50 },
+      { text: 'I shall not want.', poem: 2 },
+    ];
+    expect(extractHelloAoVerseText(content)).toBe(
+      'The LORD is my shepherd; I shall not want.'
+    );
+  });
+
+  it('normalizes whitespace and punctuation spacing', () => {
+    expect(
+      extractHelloAoVerseText(['En el principio', { lineBreak: true }, 'creó Dios los cielos .'])
+    ).toBe('En el principio creó Dios los cielos.');
+  });
+});
+
+describe('parseVerseAnalysisJson', () => {
+  it('parses standard structured JSON response', () => {
+    const raw = JSON.stringify({
+      summary: 'Resumen breve.',
+      explanation: {
+        historical: 'Contexto histórico.',
+        cultural: 'Contexto cultural.',
+        practical: 'Aplicación práctica.',
+      },
+    });
+
+    expect(parseVerseAnalysisJson(raw)).toEqual({
+      summary: 'Resumen breve.',
+      explanation: {
+        historical: 'Contexto histórico.',
+        cultural: 'Contexto cultural.',
+        practical: 'Aplicación práctica.',
+      },
+    });
+  });
+
+  it('handles fenced JSON and flat fallback shapes', () => {
+    const raw = [
+      '```json',
+      JSON.stringify({
+        summary: 'Summary',
+        historical: 'Historical',
+        cultural: 'Cultural',
+        practical: 'Practical',
+      }),
+      '```',
+    ].join('\n');
+
+    expect(parseVerseAnalysisJson(raw)).toEqual({
+      summary: 'Summary',
+      explanation: {
+        historical: 'Historical',
+        cultural: 'Cultural',
+        practical: 'Practical',
+      },
+    });
+  });
+
+  it('throws when required fields are missing or invalid JSON', () => {
+    expect(() => parseVerseAnalysisJson('not json')).toThrow();
+    expect(() =>
+      parseVerseAnalysisJson(JSON.stringify({ summary: 'Only summary' }))
+    ).toThrow();
+  });
+});
+
+describe('fetchVerseFromApi (HelloAO)', () => {
+  it('rejects chapters beyond the book limit without calling upstream', async () => {
+    const fetchMock = vi.fn();
+    const result = await fetchVerseFromApi({
+      bookId: 'JUD',
+      chapter: 5,
+      verse: 1,
+      language: 'es',
+      fetchFn: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(result.status).toBe(400);
+    expect(result.code).toBe('BAD_REQUEST');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects unsupported translation IDs for the given language', async () => {
+    const fetchMock = vi.fn();
+    const result = await fetchVerseFromApi({
+      bookId: 'JHN',
+      chapter: 3,
+      verse: 16,
+      language: 'es',
+      translationId: 'BSB',
+      fetchFn: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(result.status).toBe(400);
+    expect(result.code).toBe('BAD_REQUEST');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('fetches chapter from HelloAO without API key and returns requested verse and totalVerses', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          chapter: {
+            number: 3,
+            content: [
+              { type: 'heading', content: ['Jesus Teaches Nicodemus'] },
+              { type: 'verse', number: 15, content: ['Versículo 15.'] },
+              {
+                type: 'verse',
+                number: 16,
+                content: ['Porque Deus amou o mundo de tal maneira...'],
+              },
+              { type: 'verse', number: 17, content: ['Versículo 17.'] },
+            ],
+          },
+        }),
+        { status: 200 }
+      )
+    );
+
+    const result = await fetchVerseFromApi({
+      bookId: 'jhn',
+      chapter: 3,
+      verse: 16,
+      language: 'pt',
+      translationId: 'por_blj',
+      fetchFn: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(result.status).toBe(200);
+    expect(result.data).toEqual({
+      bookId: 'JHN',
+      book: 'João',
+      chapter: 3,
+      verse: 16,
+      totalVerses: 17,
+      text: 'Porque Deus amou o mundo de tal maneira...',
+      language: 'pt',
+      translationId: 'por_blj',
+      translationName: 'Bíblia Livre',
+    });
+
+    const [calledUrl] = fetchMock.mock.calls[0] as [string];
+    expect(calledUrl).toBe('https://bible.helloao.org/api/por_blj/JHN/3.json');
+  });
+
+  it('returns 404 NOT_FOUND when verse number does not exist in chapter', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          chapter: {
+            number: 3,
+            content: [{ type: 'verse', number: 1, content: ['Verse 1.'] }],
+          },
+        }),
+        { status: 200 }
+      )
+    );
+
+    const result = await fetchVerseFromApi({
+      bookId: 'JHN',
+      chapter: 3,
+      verse: 99,
+      language: 'en',
+      fetchFn: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(result.status).toBe(404);
+    expect(result.code).toBe('NOT_FOUND');
+  });
+});
+
+describe('fetchAnalysisFromGroq', () => {
+  it('calls Groq with JSON mode and active default model', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  summary: 'Resumen.',
+                  explanation: {
+                    historical: 'Histórico.',
+                    cultural: 'Cultural.',
+                    practical: 'Práctico.',
+                  },
+                }),
+              },
+            },
+          ],
+        }),
+        { status: 200 }
+      )
+    );
+
+    const result = await fetchAnalysisFromGroq({
+      bookId: 'JHN',
+      book: 'Juan',
+      chapter: 3,
+      verse: 16,
+      text: 'Porque de tal manera amó Dios al mundo...',
+      language: 'es',
+      apiKey: 'test-groq-key',
+      fetchFn: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(result.status).toBe(200);
+    expect(result.data?.summary).toBe('Resumen.');
+
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const parsedBody = JSON.parse(String(options.body)) as {
+      model: string;
+      response_format: { type: string };
+    };
+    expect(parsedBody.model).toBe(DEFAULT_GROQ_MODEL);
+    expect(parsedBody.response_format).toEqual({ type: 'json_object' });
+  });
+
+  it('maps 401/403 from Groq to CONFIG_ERROR', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('', { status: 401 }));
+
+    const result = await fetchAnalysisFromGroq({
+      bookId: 'GEN',
+      book: 'Génesis',
+      chapter: 1,
+      verse: 1,
+      text: 'En el principio...',
+      language: 'es',
+      apiKey: 'bad-key',
+      fetchFn: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(result.status).toBe(503);
+    expect(result.code).toBe('CONFIG_ERROR');
+  });
+});
