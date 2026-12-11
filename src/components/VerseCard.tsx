@@ -99,6 +99,93 @@ function PassageText({
   );
 }
 
+function SectionAudioButton({
+  sourceId,
+  sectionLabel,
+  text,
+  language,
+  speech,
+  labels,
+}: {
+  sourceId: string;
+  sectionLabel: string;
+  text: string;
+  language: BibleLanguage;
+  speech: ReturnType<typeof useSpeechReader>;
+  labels: {
+    listen: string;
+    pause: string;
+    resume: string;
+    stop: string;
+    loading: string;
+  };
+}) {
+  if (!speech.isSupported) return null;
+
+  const isActive = speech.status !== 'idle' && speech.activeSource === sourceId;
+  const isLoading = speech.status === 'loading' && speech.activeSource === sourceId;
+
+  const handleClick = () => {
+    if (isLoading) {
+      speech.stop();
+      return;
+    }
+    if (isActive) {
+      speech.togglePause();
+      return;
+    }
+    speech.speak(`${sectionLabel}. ${text}`, language, sourceId);
+  };
+
+  const buttonTitle = isLoading
+    ? labels.loading
+    : isActive
+      ? speech.status === 'paused'
+        ? labels.resume
+        : labels.pause
+      : `${labels.listen}: ${sectionLabel}`;
+
+  return (
+    <div className="inline-flex items-center gap-1 shrink-0">
+      <button
+        type="button"
+        onClick={handleClick}
+        title={buttonTitle}
+        aria-label={buttonTitle}
+        className={`inline-flex items-center justify-center p-1.5 rounded-lg border transition-colors ${
+          isActive
+            ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
+            : 'border-slate-200/80 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 hover:border-indigo-300 dark:hover:border-indigo-700'
+        }`}
+      >
+        {isLoading ? (
+          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+        ) : isActive ? (
+          speech.status === 'paused' ? (
+            <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+          ) : (
+            <Pause className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+          )
+        ) : (
+          <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+        )}
+      </button>
+
+      {isActive && !isLoading && (
+        <button
+          type="button"
+          onClick={speech.stop}
+          title={labels.stop}
+          aria-label={labels.stop}
+          className="inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200/80 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
+        >
+          <Square className="w-3 h-3 fill-current" aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function VerseCard({
   verse,
   language,
@@ -1023,9 +1110,25 @@ export function VerseCard({
 
             {/* Resumen destacado */}
             <div className="p-5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/35 border border-indigo-200/70 dark:border-indigo-800/60">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 mb-2">
-                {t.summary}
-              </h4>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                  {t.summary}
+                </h4>
+                <SectionAudioButton
+                  sourceId="analysis-summary"
+                  sectionLabel={t.summary}
+                  text={analysis.summary}
+                  language={language}
+                  speech={speech}
+                  labels={{
+                    listen: t.listen,
+                    pause: t.pauseAudio,
+                    resume: t.resumeAudio,
+                    stop: t.stopAudio,
+                    loading: t.loadingAudio,
+                  }}
+                />
+              </div>
               <p
                 className={`text-slate-800 dark:text-slate-100 leading-relaxed ${fontClasses.analysis}`}
               >
@@ -1041,11 +1144,27 @@ export function VerseCard({
 
               <div className="grid grid-cols-1 gap-4">
                 <section className="p-5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-700/70">
-                  <div className="flex items-center gap-2 mb-2.5">
-                    <Landmark className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                    <h5 className="font-semibold text-slate-900 dark:text-white">
-                      {t.historicalContext}
-                    </h5>
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <div className="flex items-center gap-2">
+                      <Landmark className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                      <h5 className="font-semibold text-slate-900 dark:text-white">
+                        {t.historicalContext}
+                      </h5>
+                    </div>
+                    <SectionAudioButton
+                      sourceId="analysis-historical"
+                      sectionLabel={t.historicalContext}
+                      text={analysis.explanation.historical}
+                      language={language}
+                      speech={speech}
+                      labels={{
+                        listen: t.listen,
+                        pause: t.pauseAudio,
+                        resume: t.resumeAudio,
+                        stop: t.stopAudio,
+                        loading: t.loadingAudio,
+                      }}
+                    />
                   </div>
                   <p
                     className={`text-slate-700 dark:text-slate-300 leading-relaxed ${fontClasses.analysis}`}
@@ -1055,11 +1174,27 @@ export function VerseCard({
                 </section>
 
                 <section className="p-5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-700/70">
-                  <div className="flex items-center gap-2 mb-2.5">
-                    <Globe2 className="w-4 h-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-                    <h5 className="font-semibold text-slate-900 dark:text-white">
-                      {t.culturalAspects}
-                    </h5>
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <div className="flex items-center gap-2">
+                      <Globe2 className="w-4 h-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+                      <h5 className="font-semibold text-slate-900 dark:text-white">
+                        {t.culturalAspects}
+                      </h5>
+                    </div>
+                    <SectionAudioButton
+                      sourceId="analysis-cultural"
+                      sectionLabel={t.culturalAspects}
+                      text={analysis.explanation.cultural}
+                      language={language}
+                      speech={speech}
+                      labels={{
+                        listen: t.listen,
+                        pause: t.pauseAudio,
+                        resume: t.resumeAudio,
+                        stop: t.stopAudio,
+                        loading: t.loadingAudio,
+                      }}
+                    />
                   </div>
                   <p
                     className={`text-slate-700 dark:text-slate-300 leading-relaxed ${fontClasses.analysis}`}
@@ -1069,11 +1204,27 @@ export function VerseCard({
                 </section>
 
                 <section className="p-5 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-700/70">
-                  <div className="flex items-center gap-2 mb-2.5">
-                    <Lightbulb className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                    <h5 className="font-semibold text-slate-900 dark:text-white">
-                      {t.practicalApplications}
-                    </h5>
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <div className="flex items-center gap-2">
+                      <Lightbulb className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                      <h5 className="font-semibold text-slate-900 dark:text-white">
+                        {t.practicalApplications}
+                      </h5>
+                    </div>
+                    <SectionAudioButton
+                      sourceId="analysis-practical"
+                      sectionLabel={t.practicalApplications}
+                      text={analysis.explanation.practical}
+                      language={language}
+                      speech={speech}
+                      labels={{
+                        listen: t.listen,
+                        pause: t.pauseAudio,
+                        resume: t.resumeAudio,
+                        stop: t.stopAudio,
+                        loading: t.loadingAudio,
+                      }}
+                    />
                   </div>
                   <p
                     className={`text-slate-700 dark:text-slate-300 leading-relaxed ${fontClasses.analysis}`}
