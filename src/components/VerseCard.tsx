@@ -10,6 +10,7 @@ import {
   Copy,
   Database,
   Globe2,
+  Image as ImageIcon,
   Landmark,
   Lightbulb,
   Loader2,
@@ -29,6 +30,7 @@ import {
 } from '../data/bibleVersions';
 import { translations } from '../data/translations';
 import { formatVerseRefRange } from '../utils/storage';
+import { VerseImageModal } from './VerseImageModal';
 
 interface VerseCardProps {
   verse: BibleVerse;
@@ -96,6 +98,7 @@ export function VerseCard({
   const [copiedVerse, setCopiedVerse] = React.useState(false);
   const [copiedLink, setCopiedLink] = React.useState(false);
   const [copiedAnalysis, setCopiedAnalysis] = React.useState(false);
+  const [showImageModal, setShowImageModal] = React.useState(false);
 
   // Full chapter reader state
   const [showChapter, setShowChapter] = React.useState(false);
@@ -471,6 +474,15 @@ export function VerseCard({
 
             <button
               type="button"
+              onClick={() => setShowImageModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700/70 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+            >
+              <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{t.createImage}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleShareLink}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700/70 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
             >
@@ -815,6 +827,13 @@ export function VerseCard({
           </div>
         )}
       </div>
+      {showImageModal && (
+        <VerseImageModal
+          verse={verse}
+          language={language}
+          onClose={() => setShowImageModal(false)}
+        />
+      )}
     </article>
   );
 }

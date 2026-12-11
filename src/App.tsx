@@ -6,6 +6,7 @@ import { ErrorMessage } from './components/ErrorMessage';
 import { LanguageSelector } from './components/LanguageSelector';
 import { ThemeToggle } from './components/ThemeToggle';
 import { SavedVersesPanel } from './components/SavedVersesPanel';
+import { DailyVerseCard } from './components/DailyVerseCard';
 import { ApiError, fetchVerse } from './services/bibleApi';
 import { BibleLanguage, BibleVerse, SearchFormData } from './types/bible';
 import { getDefaultBibleVersion, resolveBibleVersion } from './data/bibleVersions';
@@ -295,6 +296,34 @@ function App() {
     );
   };
 
+  const handleSelectDailyVerse = (daily: BibleVerse) => {
+    setError(null);
+    lastQueryRef.current = {
+      bookId: daily.bookId,
+      chapter: daily.chapter,
+      verse: daily.verse,
+      endVerse: daily.endVerse,
+      translationId: daily.translationId,
+    };
+    setVerse(daily);
+    recordHistory(daily);
+    syncUrlParams(daily);
+  };
+
+  const handleResetHome = () => {
+    abortControllerRef.current?.abort();
+    lastQueryRef.current = null;
+    setVerse(null);
+    setError(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('book');
+    url.searchParams.delete('chapter');
+    url.searchParams.delete('verse');
+    url.searchParams.delete('endVerse');
+    url.searchParams.delete('version');
+    window.history.replaceState({}, '', url.toString());
+  };
+
   const t = translations[language];
   const isCurrentFavorite = verse
     ? favorites.some((item) => getVerseKey(item) === getVerseKey(verse))
@@ -305,14 +334,18 @@ function App() {
       {/* Barra superior integrada */}
       <header className="sticky top-0 z-40 backdrop-blur-md bg-white/80 dark:bg-slate-900/80 border-b border-slate-200/70 dark:border-slate-800/80">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleResetHome}
+            className="flex items-center gap-2.5 text-start focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded-xl"
+          >
             <div className="p-2 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/25">
               <BookOpen className="h-5 w-5" aria-hidden="true" />
             </div>
             <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
               {t.title}
             </span>
-          </div>
+          </button>
 
           <div className="flex items-center gap-2.5">
             <ThemeToggle language={language} />
@@ -332,6 +365,14 @@ function App() {
               {t.subtitle}
             </p>
           </div>
+
+          {/* Versículo del día en la portada (0 tokens de IA) */}
+          {!verse && !isLoading && (
+            <DailyVerseCard
+              language={language}
+              onSelectVerse={handleSelectDailyVerse}
+            />
+          )}
 
           {/* Buscador */}
           <SearchForm

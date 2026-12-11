@@ -31,6 +31,23 @@ export interface Translations {
   comparisonError: string;
   share: string;
   linkCopied: string;
+  createImage: string;
+  imageModalTitle: string;
+  imageTheme: string;
+  imageFormat: string;
+  formatSquare: string;
+  formatStory: string;
+  downloadPng: string;
+  copyImage: string;
+  imageCopied: string;
+  themeIndigo: string;
+  themeParchment: string;
+  themeEmerald: string;
+  themeSunset: string;
+  dailyVerseTitle: string;
+  studyDailyVerse: string;
+  loadingDailyVerse: string;
+  close: string;
   favorite: string;
   favorited: string;
   favoritesTab: string;
@@ -92,6 +109,23 @@ export const translations: Record<BibleLanguage, Translations> = {
     comparisonError: 'Could not load this version for comparison.',
     share: 'Share link',
     linkCopied: 'Link copied',
+    createImage: 'Image',
+    imageModalTitle: 'Create shareable verse card',
+    imageTheme: 'Style',
+    imageFormat: 'Format',
+    formatSquare: 'Square (1:1)',
+    formatStory: 'Story (9:16)',
+    downloadPng: 'Download PNG',
+    copyImage: 'Copy image',
+    imageCopied: 'Image copied',
+    themeIndigo: 'Indigo Night',
+    themeParchment: 'Warm Parchment',
+    themeEmerald: 'Deep Forest',
+    themeSunset: 'Sunset Glow',
+    dailyVerseTitle: 'Verse of the Day',
+    studyDailyVerse: 'Study this verse',
+    loadingDailyVerse: 'Loading Verse of the Day...',
+    close: 'Close',
     favorite: 'Save',
     favorited: 'Saved',
     favoritesTab: 'Favorites',
@@ -152,6 +186,23 @@ export const translations: Record<BibleLanguage, Translations> = {
     comparisonError: 'No se pudo cargar esta versión para comparar.',
     share: 'Compartir',
     linkCopied: 'Enlace copiado',
+    createImage: 'Imagen',
+    imageModalTitle: 'Crear imagen para compartir',
+    imageTheme: 'Estilo',
+    imageFormat: 'Formato',
+    formatSquare: 'Cuadrado (1:1)',
+    formatStory: 'Historia (9:16)',
+    downloadPng: 'Descargar PNG',
+    copyImage: 'Copiar imagen',
+    imageCopied: 'Imagen copiada',
+    themeIndigo: 'Noche Índigo',
+    themeParchment: 'Pergamino',
+    themeEmerald: 'Bosque',
+    themeSunset: 'Atardecer',
+    dailyVerseTitle: 'Versículo del día',
+    studyDailyVerse: 'Estudiar este versículo',
+    loadingDailyVerse: 'Cargando versículo del día...',
+    close: 'Cerrar',
     favorite: 'Guardar',
     favorited: 'Guardado',
     favoritesTab: 'Favoritos',
@@ -212,6 +263,23 @@ export const translations: Record<BibleLanguage, Translations> = {
     comparisonError: 'Não foi possível carregar esta versão para comparar.',
     share: 'Compartilhar',
     linkCopied: 'Link copiado',
+    createImage: 'Imagem',
+    imageModalTitle: 'Criar imagem para compartilhar',
+    imageTheme: 'Estilo',
+    imageFormat: 'Formato',
+    formatSquare: 'Quadrado (1:1)',
+    formatStory: 'Story (9:16)',
+    downloadPng: 'Baixar PNG',
+    copyImage: 'Copiar imagem',
+    imageCopied: 'Imagem copiada',
+    themeIndigo: 'Noite Índigo',
+    themeParchment: 'Pergaminho',
+    themeEmerald: 'Floresta',
+    themeSunset: 'Pôr do Sol',
+    dailyVerseTitle: 'Versículo do dia',
+    studyDailyVerse: 'Estudar este versículo',
+    loadingDailyVerse: 'Carregando versículo do dia...',
+    close: 'Fechar',
     favorite: 'Salvar',
     favorited: 'Salvo',
     favoritesTab: 'Favoritos',
@@ -272,6 +340,23 @@ export const translations: Record<BibleLanguage, Translations> = {
     comparisonError: 'تعذر تحميل هذه الترجمة للمقارنة.',
     share: 'مشاركة',
     linkCopied: 'تم نسخ الرابط',
+    createImage: 'صورة',
+    imageModalTitle: 'إنشاء بطاقة صورة للمشاركة',
+    imageTheme: 'النمط',
+    imageFormat: 'المقاس',
+    formatSquare: 'مربع (1:1)',
+    formatStory: 'قصة (9:16)',
+    downloadPng: 'تنزيل PNG',
+    copyImage: 'نسخ الصورة',
+    imageCopied: 'تم نسخ الصورة',
+    themeIndigo: 'ليل نيلي',
+    themeParchment: 'رق دافئ',
+    themeEmerald: 'غابة هادئة',
+    themeSunset: 'غروب',
+    dailyVerseTitle: 'آية اليوم',
+    studyDailyVerse: 'دراسة هذه الآية',
+    loadingDailyVerse: 'جاري تحميل آية اليوم...',
+    close: 'إغلاق',
     favorite: 'حفظ',
     favorited: 'محفوظة',
     favoritesTab: 'المفضلة',
@@ -332,6 +417,23 @@ export const translations: Record<BibleLanguage, Translations> = {
     comparisonError: '无法加载该译本进行对比。',
     share: '分享链接',
     linkCopied: '链接已复制',
+    createImage: '生成图片',
+    imageModalTitle: '制作可分享的经文卡片',
+    imageTheme: '主题风格',
+    imageFormat: '尺寸比例',
+    formatSquare: '方形 (1:1)',
+    formatStory: '竖屏 (9:16)',
+    downloadPng: '下载 PNG',
+    copyImage: '复制图片',
+    imageCopied: '图片已复制',
+    themeIndigo: '夜色靛蓝',
+    themeParchment: '暖色羊皮纸',
+    themeEmerald: '静谧森林',
+    themeSunset: '晚霞余晖',
+    dailyVerseTitle: '每日经文',
+    studyDailyVerse: '研读此经文',
+    loadingDailyVerse: '正在加载每日经文...',
+    close: '关闭',
     favorite: '收藏',
     favorited: '已收藏',
     favoritesTab: '收藏夹',
