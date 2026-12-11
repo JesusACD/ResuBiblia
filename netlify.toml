@@ -3,6 +3,9 @@
   publish = "dist"
   functions = "netlify/functions"
 
+[build.environment]
+  SECRETS_SCAN_OMIT_KEYS = "GROQ_MODEL"
+
 [[redirects]]
   from = "/api/verse"
   to = "/.netlify/functions/verse"
