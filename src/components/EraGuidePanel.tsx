@@ -1,6 +1,8 @@
 import React from 'react';
 import {
+  ArrowRight,
   Check,
+  Clock,
   Copy,
   Database,
   Download,
@@ -9,12 +11,16 @@ import {
   HeartHandshake,
   Landmark,
   Lightbulb,
+  Link2,
   Loader2,
+  MapPin,
   Pause,
   Play,
   RefreshCw,
   Sparkles,
   Square,
+  User,
+  Users,
   Volume2,
   Wand2,
 } from 'lucide-react';
@@ -56,6 +62,12 @@ interface EraGuidePanelProps {
   language: BibleLanguage;
   fontSize: ReadingFontSize;
   speech: UseSpeechReaderResult;
+  onOpenReference: (ref: {
+    bookId: string;
+    chapter: number;
+    verse: number;
+    endVerse?: number;
+  }) => void;
 }
 
 type GuideTab = 'historical' | 'cultural' | 'practical';
@@ -146,6 +158,7 @@ export function EraGuidePanel({
   language,
   fontSize,
   speech,
+  onOpenReference,
 }: EraGuidePanelProps) {
   // Visual scene state (on-demand; defaults to whole-chapter master plate)
   const [sceneScope, setSceneScope] = React.useState<SceneScope>(() => loadSceneScope());
@@ -341,7 +354,7 @@ export function EraGuidePanel({
     link.click();
   };
 
-  const handleGenerateAnalysis = async () => {
+  const handleGenerateAnalysis = async (forceRefresh = false) => {
     analysisAbortRef.current?.abort();
     const controller = new AbortController();
     analysisAbortRef.current = controller;
@@ -358,7 +371,8 @@ export function EraGuidePanel({
         language,
         verse.endVerse,
         analysisMode,
-        controller.signal
+        controller.signal,
+        forceRefresh
       );
       if (!controller.signal.aborted) {
         setAnalysis(result);
@@ -402,12 +416,23 @@ export function EraGuidePanel({
 
   const handleCopyAnalysis = async () => {
     if (!analysis) return;
+    const eraLines = analysis.eraCard
+      ? [
+          '',
+          ...(analysis.eraCard.speaker ? [`${t.eraCardSpeaker}: ${analysis.eraCard.speaker}`] : []),
+          ...(analysis.eraCard.audience ? [`${t.eraCardAudience}: ${analysis.eraCard.audience}`] : []),
+          ...(analysis.eraCard.era ? [`${t.eraCardEra}: ${analysis.eraCard.era}`] : []),
+          ...(analysis.eraCard.location ? [`${t.eraCardLocation}: ${analysis.eraCard.location}`] : []),
+        ]
+      : [];
+
     const formatted = [
       `${displayBookName} ${verse.chapter}:${rangeLabel} (${verse.translationName})`,
       `"${verse.text}"`,
       '',
       `${t.summary}:`,
       analysis.summary,
+      ...eraLines,
       '',
       `${t.historicalContext}:`,
       analysis.explanation.historical,
@@ -733,6 +758,17 @@ export function EraGuidePanel({
                     <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                   )}
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => void handleGenerateAnalysis(true)}
+                  disabled={analysisLoading}
+                  title={t.regenerateAnalysis}
+                  aria-label={t.regenerateAnalysis}
+                  className="p-1.5 rounded border border-[#d4bf99] dark:border-[#d4a853]/25 bg-[#fffdf7]/80 dark:bg-[#17120d] text-[#6d5230] dark:text-[#c7a978] hover:border-[#8b2626]/60 disabled:opacity-40 transition-colors"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
               </div>
             )}
           </div>
@@ -759,7 +795,7 @@ export function EraGuidePanel({
               </p>
               <button
                 type="button"
-                onClick={handleGenerateAnalysis}
+                onClick={() => void handleGenerateAnalysis(false)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded font-display text-[11px] font-semibold uppercase tracking-[0.12em] text-[#fbf5e8] bg-[#8b2626] hover:bg-[#6e1c1c] dark:bg-[#b88835] dark:text-[#19110a] transition-colors"
               >
                 <RefreshCw className="w-3 h-3" aria-hidden="true" />
@@ -797,6 +833,83 @@ export function EraGuidePanel({
                   {analysis.summary}
                 </p>
               </div>
+
+              {/* Ficha de Personajes, Época y Lugar */}
+              {analysis.eraCard &&
+                (analysis.eraCard.speaker ||
+                  analysis.eraCard.audience ||
+                  analysis.eraCard.era ||
+                  analysis.eraCard.location) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-md border border-[#d4bf99]/75 dark:border-[#d4a853]/20 bg-[#f6edd9]/60 dark:bg-[#17120d]/85 p-3">
+                    {analysis.eraCard.speaker && (
+                      <div className="flex items-start gap-2 min-w-0">
+                        <User
+                          className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#8b2626] dark:text-[#d4a853]"
+                          aria-hidden="true"
+                        />
+                        <div className="min-w-0">
+                          <span className="block font-display text-[9px] font-semibold uppercase tracking-[0.14em] text-[#8a704d] dark:text-[#9c8465]">
+                            {t.eraCardSpeaker}
+                          </span>
+                          <span className="block font-scripture text-sm text-[#291e14] dark:text-[#efe3cf] leading-snug">
+                            {analysis.eraCard.speaker}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {analysis.eraCard.audience && (
+                      <div className="flex items-start gap-2 min-w-0">
+                        <Users
+                          className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#8b2626] dark:text-[#d4a853]"
+                          aria-hidden="true"
+                        />
+                        <div className="min-w-0">
+                          <span className="block font-display text-[9px] font-semibold uppercase tracking-[0.14em] text-[#8a704d] dark:text-[#9c8465]">
+                            {t.eraCardAudience}
+                          </span>
+                          <span className="block font-scripture text-sm text-[#291e14] dark:text-[#efe3cf] leading-snug">
+                            {analysis.eraCard.audience}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {analysis.eraCard.era && (
+                      <div className="flex items-start gap-2 min-w-0">
+                        <Clock
+                          className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#8b2626] dark:text-[#d4a853]"
+                          aria-hidden="true"
+                        />
+                        <div className="min-w-0">
+                          <span className="block font-display text-[9px] font-semibold uppercase tracking-[0.14em] text-[#8a704d] dark:text-[#9c8465]">
+                            {t.eraCardEra}
+                          </span>
+                          <span className="block font-scripture text-sm text-[#291e14] dark:text-[#efe3cf] leading-snug">
+                            {analysis.eraCard.era}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {analysis.eraCard.location && (
+                      <div className="flex items-start gap-2 min-w-0">
+                        <MapPin
+                          className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#8b2626] dark:text-[#d4a853]"
+                          aria-hidden="true"
+                        />
+                        <div className="min-w-0">
+                          <span className="block font-display text-[9px] font-semibold uppercase tracking-[0.14em] text-[#8a704d] dark:text-[#9c8465]">
+                            {t.eraCardLocation}
+                          </span>
+                          <span className="block font-scripture text-sm text-[#291e14] dark:text-[#efe3cf] leading-snug">
+                            {analysis.eraCard.location}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
               {/* Pestañas tipográficas de la crónica: Historia · Cultura · Para hoy */}
               <div className="space-y-3">
@@ -850,6 +963,49 @@ export function EraGuidePanel({
                   </p>
                 </div>
               </div>
+
+              {/* Pasajes relacionados clicables para conectar historias dentro del códice */}
+              {analysis.eraCard && analysis.eraCard.relatedPassages.length > 0 && (
+                <div className="pt-3 border-t border-[#d4bf99]/70 dark:border-[#d4a853]/15 space-y-2.5">
+                  <div className="flex items-center gap-1.5 font-display text-[10px] font-semibold uppercase tracking-[0.15em] text-[#8b2626] dark:text-[#d4a853]">
+                    <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.eraCardRelatedTitle}</span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2">
+                    {analysis.eraCard.relatedPassages.map((rel) => {
+                      const relRefLabel = `${getBookName(rel.bookId, language)} ${rel.chapter}:${formatVerseRefRange(rel.verse, rel.endVerse)}`;
+                      return (
+                        <button
+                          key={`${rel.bookId}-${rel.chapter}-${rel.verse}-${rel.endVerse ?? ''}`}
+                          type="button"
+                          onClick={() =>
+                            onOpenReference({
+                              bookId: rel.bookId,
+                              chapter: rel.chapter,
+                              verse: rel.verse,
+                              endVerse: rel.endVerse,
+                            })
+                          }
+                          className="group w-full text-start px-3 py-2.5 rounded-md border border-[#d4bf99]/80 dark:border-[#d4a853]/25 bg-[#f4ebd8]/65 dark:bg-[#17120d]/90 hover:border-[#8b2626]/65 dark:hover:border-[#d4a853]/70 transition-colors space-y-0.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-display text-[11px] font-semibold uppercase tracking-[0.1em] text-[#8b2626] dark:text-[#e7c985]">
+                              {relRefLabel}
+                            </span>
+                            <ArrowRight
+                              className="w-3.5 h-3.5 text-[#8c6734] dark:text-[#b5966a] group-hover:translate-x-0.5 rtl:rotate-180 transition-transform shrink-0"
+                              aria-hidden="true"
+                            />
+                          </div>
+                          <p className="font-scripture italic text-sm text-[#4a3723] dark:text-[#c9b79a] leading-snug">
+                            {rel.reason}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             /* Invitación serena bajo demanda (0 tokens) */
@@ -864,7 +1020,7 @@ export function EraGuidePanel({
               </p>
               <button
                 type="button"
-                onClick={handleGenerateAnalysis}
+                onClick={() => void handleGenerateAnalysis(false)}
                 className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded font-display text-xs font-semibold uppercase tracking-[0.14em] text-[#fbf5e8] bg-gradient-to-b from-[#8b2626] to-[#6b1b1b] hover:from-[#9c2d2d] hover:to-[#7a2020] dark:from-[#c49642] dark:to-[#9b7128] dark:text-[#19110a] dark:hover:from-[#d4a853] dark:hover:to-[#ad8030] border border-[#d4a853]/40 shadow-sm transition-all"
               >
                 <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />

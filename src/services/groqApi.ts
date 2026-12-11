@@ -34,7 +34,7 @@ export function buildAnalysisCacheKey(
   mode: AnalysisMode = 'simple'
 ): string {
   const rangePart = endVerse && endVerse > verse ? `${verse}-${endVerse}` : String(verse);
-  return `${language}:${mode}:${bookId.trim().toUpperCase()}:${chapter}:${rangePart}`;
+  return `v2:${language}:${mode}:${bookId.trim().toUpperCase()}:${chapter}:${rangePart}`;
 }
 
 export function getCachedVerseAnalysis(
@@ -63,17 +63,6 @@ export function getCachedVerseAnalysis(
     return persisted;
   }
 
-  // Backwards compatibility for previously cached 'deep' analyses stored before modes existed
-  if (mode === 'deep') {
-    const rangePart = endVerse && endVerse > verse ? `${verse}-${endVerse}` : String(verse);
-    const legacyKey = `${language}:${normalizedBookId}:${chapter}:${rangePart}`;
-    const legacy = loadCachedAnalysis(legacyKey);
-    if (legacy) {
-      analysisCache.set(cacheKey, legacy);
-      return legacy;
-    }
-  }
-
   return null;
 }
 
@@ -90,7 +79,8 @@ export async function getVerseAnalysis(
   language: BibleLanguage,
   endVerse?: number,
   mode: AnalysisMode = 'simple',
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  forceRefresh = false
 ): Promise<VerseAnalysis> {
   const normalizedBookId = bookId.trim().toUpperCase();
   const normalizedEnd = endVerse && endVerse > verse ? endVerse : undefined;
@@ -102,16 +92,18 @@ export async function getVerseAnalysis(
     normalizedEnd,
     mode
   );
-  const cached = getCachedVerseAnalysis(
-    normalizedBookId,
-    chapter,
-    verse,
-    language,
-    normalizedEnd,
-    mode
-  );
-  if (cached) {
-    return cached;
+  if (!forceRefresh) {
+    const cached = getCachedVerseAnalysis(
+      normalizedBookId,
+      chapter,
+      verse,
+      language,
+      normalizedEnd,
+      mode
+    );
+    if (cached) {
+      return cached;
+    }
   }
 
   const response = await fetch('/api/analyze', {

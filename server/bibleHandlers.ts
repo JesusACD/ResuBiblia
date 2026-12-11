@@ -1,11 +1,14 @@
 import { bibleBooksById } from '../src/data/books';
 import { getBookName } from '../src/data/bookTranslations';
 import { resolveBibleVersion } from '../src/data/bibleVersions';
+import { parseBibleReference } from '../src/utils/parseReference';
 import type {
   AnalysisMode,
   BibleChapter,
   BibleLanguage,
   BibleVerse,
+  PassageEraCard,
+  RelatedPassage,
   VerseAnalysis,
   VerseEntry,
 } from '../src/types/bible';
@@ -184,6 +187,24 @@ const languageNames: Record<BibleLanguage, string> = {
 };
 
 function buildSystemPrompt(language: BibleLanguage, mode: AnalysisMode): string {
+  const eraCardSchemaLines = [
+    '  "eraCard": {',
+    '    "speaker": "Short phrase naming who is speaking or writing (e.g. Jesus of Nazareth, King David, the Apostle Paul).",',
+    '    "audience": "Short phrase naming who is listening or receiving this message.",',
+    '    "era": "Short phrase with the approximate historical time period (e.g. 1st century AD, around 30 AD).",',
+    '    "location": "Short phrase with the place or region where it happened or was written (e.g. Jerusalem, Judea).",',
+    '    "relatedPassages": [',
+    '      {',
+    '        "bookId": "Valid 3-letter USFM Bible code (e.g. GEN, EXO, NUM, PSA, PRO, ISA, MAT, MRK, LUK, JHN, ACT, ROM, 1CO, EPH, PHP, HEB, JAS, 1PE, 1JN, REV)",',
+    '        "chapter": 1,',
+    '        "verse": 1,',
+    '        "endVerse": null,',
+    '        "reason": "One short sentence explaining how this connected passage illuminates the current one."',
+    '      }',
+    '    ]',
+    '  }',
+  ];
+
   if (mode === 'simple') {
     return [
       `You are a kind, warm Bible teacher explaining Scripture to everyday people—including someone who has never studied theology or finished school. Respond ONLY in ${languageNames[language]}.`,
@@ -192,6 +213,7 @@ function buildSystemPrompt(language: BibleLanguage, mode: AnalysisMode): string 
       '- Write short, clear sentences. Avoid academic, theological, or technical terms (like gnosticism, exegesis, soteriology, polytheism, eschatology, hermeneutics).',
       '- Whenever you mention an ancient custom, group, or Bible word, explain it right away in plain everyday language with relatable examples.',
       '- Keep the tone warm, respectful, clear, and encouraging.',
+      '- In "eraCard.relatedPassages", include 2 to 3 real, closely connected Bible passages using valid 3-letter USFM bookId codes (never repeat the exact same verse being analyzed).',
       'Return a valid JSON object matching this exact schema without extra keys or markdown:',
       '{',
       '  "summary": "A very clear, plain-language summary of what the passage means in 1 to 2 short sentences.",',
@@ -199,13 +221,15 @@ function buildSystemPrompt(language: BibleLanguage, mode: AnalysisMode): string 
       '    "historical": "Simple story of when this happened, who was speaking, and what was going on, told in plain everyday words.",',
       '    "cultural": "Simple explanation of how people lived and thought back then so the passage makes sense today, without complex jargon.",',
       '    "practical": "Clear, down-to-earth advice on how an ordinary person can live this out today with family, work, worries, and neighbors."',
-      '  }',
+      '  },',
+      ...eraCardSchemaLines,
       '}',
     ].join('\n');
   }
 
   return [
     `You are an expert in theology and biblical studies. Respond ONLY in ${languageNames[language]}.`,
+    'In "eraCard.relatedPassages", include 2 to 3 real, high-value cross-references using valid 3-letter USFM bookId codes (never repeat the exact same verse being analyzed).',
     'Return a valid JSON object matching this exact schema without extra keys or markdown:',
     '{',
     '  "summary": "Brief, accurate summary of the passage in at most 2 sentences.",',
@@ -213,7 +237,8 @@ function buildSystemPrompt(language: BibleLanguage, mode: AnalysisMode): string 
     '    "historical": "Relevant historical context: era, author/audience, key events, and significance.",',
     '    "cultural": "Cultural, social, or literary aspects of the era that illuminate the passage.",',
     '    "practical": "Concrete, grounded practical applications for modern daily life."',
-    '  }',
+    '  },',
+    ...eraCardSchemaLines,
     '}',
   ].join('\n');
 }
@@ -222,7 +247,127 @@ function asNonEmptyString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-export function parseVerseAnalysisJson(rawContent: string): VerseAnalysis {
+function parseRelatedPassages(
+  rawList: unknown,
+  currentRef?: { bookId: string; chapter: number; verse: number }
+): RelatedPassage[] {
+  if (!Array.isArray(rawList)) return [];
+
+  const results: RelatedPassage[] = [];
+  const seen = new Set<string>();
+  const currentKey = currentRef
+    ? `${currentRef.bookId.trim().toUpperCase()}:${currentRef.chapter}:${currentRef.verse}`
+    : null;
+
+  for (const item of rawList) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = item as Record<string, unknown>;
+    const reason = asNonEmptyString(entry.reason);
+    if (!reason) continue;
+
+    let resolvedBookId = '';
+    let chapter = Number(entry.chapter);
+    let verse = Number(entry.verse);
+    let endVerse =
+      entry.endVerse !== undefined && entry.endVerse !== null
+        ? Number(entry.endVerse)
+        : undefined;
+
+    const rawBook = asNonEmptyString(entry.bookId) || asNonEmptyString(entry.book);
+    const upperBook = rawBook.toUpperCase();
+
+    if (upperBook && bibleBooksById[upperBook]) {
+      resolvedBookId = upperBook;
+    } else if (rawBook && Number.isInteger(chapter) && Number.isInteger(verse)) {
+      const parsedFallback = parseBibleReference(
+        `${rawBook} ${chapter}:${verse}${endVerse && endVerse > verse ? `-${endVerse}` : ''}`
+      );
+      if (parsedFallback) {
+        resolvedBookId = parsedFallback.bookId;
+        chapter = parsedFallback.chapter;
+        verse = parsedFallback.verse;
+        endVerse = parsedFallback.endVerse;
+      }
+    } else if (typeof entry.reference === 'string') {
+      const parsedRef = parseBibleReference(entry.reference);
+      if (parsedRef) {
+        resolvedBookId = parsedRef.bookId;
+        chapter = parsedRef.chapter;
+        verse = parsedRef.verse;
+        endVerse = parsedRef.endVerse;
+      }
+    }
+
+    const bookMeta = bibleBooksById[resolvedBookId];
+    if (
+      !bookMeta ||
+      !Number.isInteger(chapter) ||
+      chapter < 1 ||
+      chapter > bookMeta.chapters ||
+      !Number.isInteger(verse) ||
+      verse < 1
+    ) {
+      continue;
+    }
+
+    const validEndVerse =
+      endVerse !== undefined &&
+      Number.isInteger(endVerse) &&
+      endVerse > verse &&
+      endVerse - verse + 1 <= MAX_VERSE_RANGE_LENGTH
+        ? endVerse
+        : undefined;
+
+    const dedupeKey = `${resolvedBookId}:${chapter}:${verse}`;
+    if (dedupeKey === currentKey || seen.has(dedupeKey)) {
+      continue;
+    }
+    seen.add(dedupeKey);
+
+    results.push({
+      bookId: resolvedBookId,
+      chapter,
+      verse,
+      ...(validEndVerse ? { endVerse: validEndVerse } : {}),
+      reason,
+    });
+
+    if (results.length >= 3) break;
+  }
+
+  return results;
+}
+
+function parseEraCard(
+  raw: unknown,
+  currentRef?: { bookId: string; chapter: number; verse: number }
+): PassageEraCard | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const record = raw as Record<string, unknown>;
+
+  const speaker = asNonEmptyString(record.speaker);
+  const audience = asNonEmptyString(record.audience);
+  const era = asNonEmptyString(record.era);
+  const location = asNonEmptyString(record.location);
+  const relatedPassages = parseRelatedPassages(record.relatedPassages, currentRef);
+
+  if (!speaker && !audience && !era && !location && relatedPassages.length === 0) {
+    return undefined;
+  }
+
+  return {
+    speaker,
+    audience,
+    era,
+    location,
+    relatedPassages,
+  };
+}
+
+export function parseVerseAnalysisJson(
+  rawContent: string,
+  currentRef?: { bookId: string; chapter: number; verse: number }
+): VerseAnalysis {
   const trimmed = rawContent.trim();
   const fencedMatch = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
   const candidate = fencedMatch ? fencedMatch[1].trim() : trimmed;
@@ -253,6 +398,8 @@ export function parseVerseAnalysisJson(rawContent: string): VerseAnalysis {
     throw new Error('AI analysis response is missing required sections');
   }
 
+  const eraCard = parseEraCard(record.eraCard, currentRef);
+
   return {
     summary,
     explanation: {
@@ -260,6 +407,7 @@ export function parseVerseAnalysisJson(rawContent: string): VerseAnalysis {
       cultural,
       practical,
     },
+    ...(eraCard ? { eraCard } : {}),
   };
 }
 
@@ -542,7 +690,7 @@ export async function fetchAnalysisFromGroq({
         ],
         response_format: { type: 'json_object' },
         temperature: 0.5,
-        max_tokens: 2000,
+        max_tokens: 2400,
       }),
     });
 
@@ -575,7 +723,11 @@ export async function fetchAnalysisFromGroq({
       };
     }
 
-    const analysis = parseVerseAnalysisJson(content);
+    const analysis = parseVerseAnalysisJson(content, {
+      bookId: bookId.trim().toUpperCase(),
+      chapter,
+      verse,
+    });
     return {
       status: 200,
       data: analysis,

@@ -356,6 +356,26 @@ function App() {
     );
   };
 
+  const handleOpenReference = (ref: {
+    bookId: string;
+    chapter: number;
+    verse: number;
+    endVerse?: number;
+  }) => {
+    const targetVersionId =
+      verse?.translationId && resolveBibleVersion(language, verse.translationId)
+        ? verse.translationId
+        : getDefaultBibleVersion(language).id;
+    void executeFetch(
+      ref.bookId,
+      ref.chapter,
+      ref.verse,
+      language,
+      targetVersionId,
+      ref.endVerse
+    );
+  };
+
   const handleSelectSaved = (item: SavedVerseItem) => {
     const versionForCurrentLang = resolveBibleVersion(language, item.translationId)?.id;
     void executeFetch(
@@ -433,6 +453,7 @@ function App() {
               annotations={annotations}
               onToggleFavorite={handleToggleFavorite}
               onNavigateVerse={handleNavigateVerse}
+              onOpenReference={handleOpenReference}
               onChangeVersion={handleChangeVersion}
               onUpdateAnnotation={handleUpdateAnnotation}
             />

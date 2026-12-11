@@ -70,6 +70,90 @@ describe('parseVerseAnalysisJson', () => {
     });
   });
 
+  it('parses and validates eraCard with speaker, audience, era, location, and relatedPassages', () => {
+    const raw = JSON.stringify({
+      summary: 'Dios envió a su Hijo por amor.',
+      explanation: {
+        historical: 'Encuentro nocturno con Nicodemo.',
+        cultural: 'Conversación rabínica en Jerusalén.',
+        practical: 'Confiar en el amor de Dios hoy.',
+      },
+      eraCard: {
+        speaker: 'Jesús de Nazaret',
+        audience: 'Nicodemo, maestro fariseo',
+        era: 'Siglo I d. C. (hacia el año 30)',
+        location: 'Jerusalén, Judea',
+        relatedPassages: [
+          {
+            bookId: 'JHN',
+            chapter: 3,
+            verse: 16,
+            reason: 'Self-reference should be filtered out',
+          },
+          {
+            bookId: 'NUM',
+            chapter: 21,
+            verse: 8,
+            endVerse: 9,
+            reason: 'La serpiente levantada en el desierto que Jesús acaba de citar.',
+          },
+          {
+            bookId: 'Romanos',
+            chapter: 5,
+            verse: 8,
+            reason: 'Confirma cómo Dios demostró su amor por nosotros.',
+          },
+          {
+            bookId: 'JUD',
+            chapter: 99,
+            verse: 1,
+            reason: 'Invalid chapter beyond book limit should be skipped.',
+          },
+          {
+            bookId: '1JN',
+            chapter: 4,
+            verse: 9,
+            reason: 'Explica el mismo envío del Hijo único para darnos vida.',
+          },
+        ],
+      },
+    });
+
+    const parsed = parseVerseAnalysisJson(raw, {
+      bookId: 'JHN',
+      chapter: 3,
+      verse: 16,
+    });
+
+    expect(parsed.eraCard).toEqual({
+      speaker: 'Jesús de Nazaret',
+      audience: 'Nicodemo, maestro fariseo',
+      era: 'Siglo I d. C. (hacia el año 30)',
+      location: 'Jerusalén, Judea',
+      relatedPassages: [
+        {
+          bookId: 'NUM',
+          chapter: 21,
+          verse: 8,
+          endVerse: 9,
+          reason: 'La serpiente levantada en el desierto que Jesús acaba de citar.',
+        },
+        {
+          bookId: 'ROM',
+          chapter: 5,
+          verse: 8,
+          reason: 'Confirma cómo Dios demostró su amor por nosotros.',
+        },
+        {
+          bookId: '1JN',
+          chapter: 4,
+          verse: 9,
+          reason: 'Explica el mismo envío del Hijo único para darnos vida.',
+        },
+      ],
+    });
+  });
+
   it('throws when required fields are missing or invalid JSON', () => {
     expect(() => parseVerseAnalysisJson('not json')).toThrow();
     expect(() =>

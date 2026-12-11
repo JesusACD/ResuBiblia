@@ -63,6 +63,12 @@ interface ScriptureStudioProps {
   annotations: AnnotationsMap;
   onToggleFavorite: (verse: BibleVerse) => void;
   onNavigateVerse: (nextVerse: number) => void;
+  onOpenReference: (ref: {
+    bookId: string;
+    chapter: number;
+    verse: number;
+    endVerse?: number;
+  }) => void;
   onChangeVersion: (nextTranslationId: string) => void;
   onUpdateAnnotation: (input: UpsertAnnotationInput) => void;
 }
@@ -136,6 +142,7 @@ export function ScriptureStudio({
   annotations,
   onToggleFavorite,
   onNavigateVerse,
+  onOpenReference,
   onChangeVersion,
   onUpdateAnnotation,
 }: ScriptureStudioProps) {
@@ -1229,6 +1236,7 @@ export function ScriptureStudio({
           language={language}
           fontSize={fontSize}
           speech={speech}
+          onOpenReference={onOpenReference}
         />
       </div>
 

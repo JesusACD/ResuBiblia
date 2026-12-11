@@ -53,6 +53,22 @@ export interface BibleChapter {
   translationName: string;
 }
 
+export interface RelatedPassage {
+  bookId: string;
+  chapter: number;
+  verse: number;
+  endVerse?: number;
+  reason: string;
+}
+
+export interface PassageEraCard {
+  speaker: string;
+  audience: string;
+  era: string;
+  location: string;
+  relatedPassages: RelatedPassage[];
+}
+
 export interface VerseAnalysis {
   summary: string;
   explanation: {
@@ -60,6 +76,7 @@ export interface VerseAnalysis {
     cultural: string;
     practical: string;
   };
+  eraCard?: PassageEraCard;
 }
 
 export interface SearchFormData {

@@ -162,6 +162,12 @@ export interface Translations {
   voiceErrorSilentMic: string;
   voiceErrorSilentMicWithDevice: string;
   voiceErrorGeneric: string;
+  eraCardSpeaker: string;
+  eraCardAudience: string;
+  eraCardEra: string;
+  eraCardLocation: string;
+  eraCardRelatedTitle: string;
+  regenerateAnalysis: string;
 }
 
 export const translations: Record<BibleLanguage, Translations> = {
@@ -335,6 +341,12 @@ export const translations: Record<BibleLanguage, Translations> = {
     voiceErrorSilentMicWithDevice:
       'The active microphone ("{device}") sent no audio signal. Check if it is muted or switch microphone in browser/Windows settings.',
     voiceErrorGeneric: 'Could not start voice recognition. Please try again.',
+    eraCardSpeaker: 'Who speaks',
+    eraCardAudience: 'To whom',
+    eraCardEra: 'Era',
+    eraCardLocation: 'Place',
+    eraCardRelatedTitle: 'Related passages',
+    regenerateAnalysis: 'Refresh study',
   },
   es: {
     title: 'ResuBiblia',
@@ -506,6 +518,12 @@ export const translations: Record<BibleLanguage, Translations> = {
     voiceErrorSilentMicWithDevice:
       'El micrófono activo («{device}») no envió señal de audio. Revisa si está silenciado o cámbialo en los ajustes de micrófono del navegador/Windows.',
     voiceErrorGeneric: 'No se pudo iniciar el reconocimiento de voz. Intenta nuevamente.',
+    eraCardSpeaker: 'Quién habla',
+    eraCardAudience: 'A quién',
+    eraCardEra: 'Época',
+    eraCardLocation: 'Lugar',
+    eraCardRelatedTitle: 'Pasajes relacionados',
+    regenerateAnalysis: 'Actualizar estudio',
   },
   pt: {
     title: 'ResuBiblia',
@@ -677,6 +695,12 @@ export const translations: Record<BibleLanguage, Translations> = {
     voiceErrorSilentMicWithDevice:
       'O microfone ativo ("{device}") não enviou sinal de áudio. Verifique se está mudo ou troque de microfone no navegador/sistema.',
     voiceErrorGeneric: 'Não foi possível iniciar o reconhecimento de voz. Tente novamente.',
+    eraCardSpeaker: 'Quem fala',
+    eraCardAudience: 'Para quem',
+    eraCardEra: 'Época',
+    eraCardLocation: 'Lugar',
+    eraCardRelatedTitle: 'Passagens relacionadas',
+    regenerateAnalysis: 'Atualizar estudo',
   },
   ar: {
     title: 'ريسوبيبليا',
@@ -848,6 +872,12 @@ export const translations: Record<BibleLanguage, Translations> = {
     voiceErrorSilentMicWithDevice:
       'الميكروفون النشط ("{device}") لم يرسل إشارة صوتية. تأكد من عدم كتمه أو غيّر الميكروفون من الإعدادات.',
     voiceErrorGeneric: 'تعذر بدء التعرف على الصوت. حاول مرة أخرى.',
+    eraCardSpeaker: 'المتحدث',
+    eraCardAudience: 'المخاطَب',
+    eraCardEra: 'الحقبة',
+    eraCardLocation: 'المكان',
+    eraCardRelatedTitle: 'مقاطع مرتبطة',
+    regenerateAnalysis: 'تحديث الدراسة',
   },
   zh: {
     title: 'ResuBiblia',
@@ -1018,5 +1048,11 @@ export const translations: Record<BibleLanguage, Translations> = {
     voiceErrorSilentMicWithDevice:
       '当前麦克风（“{device}”）未输入音频信号，请检查是否静音或在浏览器/系统设置中切换麦克风。',
     voiceErrorGeneric: '无法启动语音识别，请稍后再试。',
+    eraCardSpeaker: '说话者',
+    eraCardAudience: '听众对象',
+    eraCardEra: '时代背景',
+    eraCardLocation: '发生地点',
+    eraCardRelatedTitle: '相关经文连结',
+    regenerateAnalysis: '刷新研读',
   },
 };
