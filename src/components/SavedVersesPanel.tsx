@@ -34,42 +34,42 @@ export function SavedVersesPanel({
   const items = activeTab === 'favorites' ? favorites : history;
 
   return (
-    <section className="w-full max-w-3xl mx-auto bg-white dark:bg-slate-800/90 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-700/80 p-5 sm:p-6 transition-colors">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+    <section className="w-full bg-[#fbf5e8]/95 dark:bg-[#1e1711]/95 rounded-xl border border-[#c7a978]/65 dark:border-[#d4a853]/25 p-5 sm:p-6 shadow-md transition-colors">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-[#d6c29f]/65 dark:border-[#d4a853]/15">
         <div
           role="tablist"
-          className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-900/70"
+          className="inline-flex gap-4"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'recent'}
-            onClick={() => setActiveTab('recent')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-              activeTab === 'recent'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{t.recentTab}</span>
-            <span className="text-[11px] opacity-70">({history.length})</span>
-          </button>
-
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'favorites'}
             onClick={() => setActiveTab('favorites')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 pb-1 font-display text-xs font-semibold uppercase tracking-[0.12em] border-b-2 transition-colors ${
               activeTab === 'favorites'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'border-[#8b2626] dark:border-[#d4a853] text-[#8b2626] dark:text-[#e7c985]'
+                : 'border-transparent text-[#7a6040] dark:text-[#9c8465] hover:text-[#2a1f16] dark:hover:text-[#efe3cf]'
             }`}
           >
             <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{t.favoritesTab}</span>
-            <span className="text-[11px] opacity-70">({favorites.length})</span>
+            <span className="opacity-70">({favorites.length})</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'recent'}
+            onClick={() => setActiveTab('recent')}
+            className={`inline-flex items-center gap-1.5 pb-1 font-display text-xs font-semibold uppercase tracking-[0.12em] border-b-2 transition-colors ${
+              activeTab === 'recent'
+                ? 'border-[#8b2626] dark:border-[#d4a853] text-[#8b2626] dark:text-[#e7c985]'
+                : 'border-transparent text-[#7a6040] dark:text-[#9c8465] hover:text-[#2a1f16] dark:hover:text-[#efe3cf]'
+            }`}
+          >
+            <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{t.recentTab}</span>
+            <span className="opacity-70">({history.length})</span>
           </button>
         </div>
 
@@ -77,7 +77,7 @@ export function SavedVersesPanel({
           <button
             type="button"
             onClick={onClearHistory}
-            className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 transition-colors"
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#7a6040] hover:text-[#8b2626] dark:text-[#9c8465] dark:hover:text-[#e07a6d] transition-colors"
           >
             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{t.clearHistory}</span>
@@ -86,17 +86,17 @@ export function SavedVersesPanel({
       </div>
 
       {items.length === 0 ? (
-        <p className="text-sm text-slate-500 dark:text-slate-400 py-4 text-center">
+        <p className="font-scripture italic text-base text-[#7a6040] dark:text-[#9c8465] py-4 text-center">
           {activeTab === 'favorites' ? t.emptyFavorites : t.emptyRecent}
         </p>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {items.map((item) => {
             const refLabel = `${getBookName(item.bookId, language)} ${item.chapter}:${formatVerseRefRange(item.verse, item.endVerse)}`;
             return (
               <div
                 key={`${activeTab}-${getVerseKey(item)}-${item.translationId}`}
-                className="group flex items-start justify-between gap-2 p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-700/70 hover:border-indigo-300 dark:hover:border-indigo-600 transition-colors"
+                className="group flex items-start justify-between gap-2 p-3.5 rounded-lg bg-[#f4ebd8]/75 dark:bg-[#16110d] border border-[#d6c29f]/70 dark:border-[#d4a853]/20 hover:border-[#8b2626]/55 dark:hover:border-[#d4a853]/65 transition-colors"
               >
                 <button
                   type="button"
@@ -104,15 +104,15 @@ export function SavedVersesPanel({
                   className="text-start flex-1 min-w-0"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                    <span className="font-display text-xs font-semibold tracking-wider uppercase text-[#2a1f16] dark:text-[#efe3cf] group-hover:text-[#8b2626] dark:group-hover:text-[#e7c985] transition-colors">
                       {refLabel}
                     </span>
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                    <span className="font-scripture text-xs text-[#7a6040] dark:text-[#9c8465] truncate">
                       {item.translationName}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
-                    {item.text}
+                  <p className="mt-1 font-scripture text-sm italic text-[#4d3a27] dark:text-[#c7b69c] line-clamp-2">
+                    “{item.text}”
                   </p>
                 </button>
 
@@ -121,7 +121,7 @@ export function SavedVersesPanel({
                     type="button"
                     onClick={() => onRemoveFavorite(item)}
                     aria-label={`${t.clearHistory} ${refLabel}`}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors"
+                    className="p-1.5 rounded text-[#8d7453] hover:text-[#8b2626] dark:hover:text-[#e07a6d] transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>

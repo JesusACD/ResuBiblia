@@ -1,0 +1,932 @@
+import React from 'react';
+import {
+  Bookmark,
+  BookOpen,
+  BookText,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Columns2,
+  Copy,
+  Image as ImageIcon,
+  Loader2,
+  Pause,
+  Play,
+  Share2,
+  Square,
+  Volume2,
+} from 'lucide-react';
+import { BibleChapter, BibleLanguage, BibleVerse } from '../types/bible';
+import { fetchChapter, fetchVerse } from '../services/bibleApi';
+import { getBookName } from '../data/bookTranslations';
+import {
+  bibleVersionsByLanguage,
+  findVersionWithLanguage,
+  getDefaultComparisonVersion,
+  getOrderedComparisonGroups,
+} from '../data/bibleVersions';
+import { neuralVoicesByLanguage } from '../data/ttsVoices';
+import { translations } from '../data/translations';
+import { formatVerseRefRange } from '../utils/storage';
+import {
+  loadReadingFontSize,
+  PASSAGE_FONT_CLASSES,
+  READING_FONT_SIZES,
+  ReadingFontSize,
+  saveReadingFontSize,
+  SPEECH_RATES,
+  stepReadingFontSize,
+} from '../utils/readingPreferences';
+import { useSpeechReader } from '../hooks/useSpeechReader';
+import { VerseImageModal } from './VerseImageModal';
+import { EraGuidePanel } from './EraGuidePanel';
+
+type ReadingTab = 'passage' | 'chapter' | 'compare';
+
+interface ScriptureStudioProps {
+  verse: BibleVerse;
+  language: BibleLanguage;
+  isFavorite: boolean;
+  isVerseLoading: boolean;
+  onToggleFavorite: (verse: BibleVerse) => void;
+  onNavigateVerse: (nextVerse: number) => void;
+  onChangeVersion: (nextTranslationId: string) => void;
+}
+
+function PassageText({
+  verse,
+  fontSize,
+  compact = false,
+  dropCap = false,
+}: {
+  verse: BibleVerse;
+  fontSize: ReadingFontSize;
+  compact?: boolean;
+  dropCap?: boolean;
+}) {
+  const isRange = Boolean(verse.verses && verse.verses.length > 1);
+  const textDir = verse.language === 'ar' ? 'rtl' : 'ltr';
+  const sizeClass = compact
+    ? PASSAGE_FONT_CLASSES[fontSize].compact
+    : PASSAGE_FONT_CLASSES[fontSize].standard;
+  const useDropCap = dropCap && !isRange && verse.language !== 'zh' && verse.language !== 'ar';
+
+  if (isRange && verse.verses) {
+    return (
+      <p
+        dir={textDir}
+        className={`font-scripture leading-[1.85] text-[#291e14] dark:text-[#f2e6d0] space-x-1 transition-all duration-150 ${sizeClass}`}
+      >
+        {verse.verses.map((v) => (
+          <span key={v.number} className="inline">
+            <sup className="font-display text-xs font-bold text-[#8b2626] dark:text-[#d4a853] me-1 select-none">
+              {v.number}
+            </sup>
+            {v.text}{' '}
+          </span>
+        ))}
+      </p>
+    );
+  }
+
+  return (
+    <p
+      dir={textDir}
+      className={`font-scripture leading-[1.85] text-[#291e14] dark:text-[#f2e6d0] transition-all duration-150 ${sizeClass} ${
+        useDropCap ? 'codex-dropcap' : ''
+      }`}
+    >
+      {verse.text}
+    </p>
+  );
+}
+
+export function ScriptureStudio({
+  verse,
+  language,
+  isFavorite,
+  isVerseLoading,
+  onToggleFavorite,
+  onNavigateVerse,
+  onChangeVersion,
+}: ScriptureStudioProps) {
+  const [readingTab, setReadingTab] = React.useState<ReadingTab>('passage');
+  const [fontSize, setFontSize] = React.useState<ReadingFontSize>(() =>
+    loadReadingFontSize()
+  );
+  const [copiedVerse, setCopiedVerse] = React.useState(false);
+  const [copiedLink, setCopiedLink] = React.useState(false);
+  const [showImageModal, setShowImageModal] = React.useState(false);
+
+  // Full chapter state
+  const [chapterData, setChapterData] = React.useState<BibleChapter | null>(null);
+  const [chapterLoading, setChapterLoading] = React.useState(false);
+  const [chapterError, setChapterError] = React.useState<string | null>(null);
+
+  // Comparison state
+  const [compareTranslationId, setCompareTranslationId] = React.useState<string>(
+    () => getDefaultComparisonVersion(language, verse.translationId).version.id
+  );
+  const [comparedVerse, setComparedVerse] = React.useState<BibleVerse | null>(null);
+  const [compareLoading, setCompareLoading] = React.useState(false);
+  const [compareError, setCompareError] = React.useState<string | null>(null);
+
+  const chapterAbortRef = React.useRef<AbortController | null>(null);
+  const compareAbortRef = React.useRef<AbortController | null>(null);
+  const activeChapterVerseRef = React.useRef<HTMLButtonElement | null>(null);
+
+  const speech = useSpeechReader(language);
+  const t = translations[language];
+  const displayBookName = getBookName(verse.bookId, language);
+  const rangeLabel = formatVerseRefRange(verse.verse, verse.endVerse);
+  const lastVerseInSelection = verse.endVerse ?? verse.verse;
+  const canGoPrevious = verse.verse > 1;
+  const canGoNext = verse.totalVerses > 0 && lastVerseInSelection < verse.totalVerses;
+
+  const versionsForLanguage = bibleVersionsByLanguage[language];
+  const neuralVoices = neuralVoicesByLanguage[language];
+  const comparisonGroups = React.useMemo(
+    () => getOrderedComparisonGroups(language, verse.translationId),
+    [language, verse.translationId]
+  );
+
+  const canDecreaseFont = fontSize !== READING_FONT_SIZES[0];
+  const canIncreaseFont = fontSize !== READING_FONT_SIZES[READING_FONT_SIZES.length - 1];
+  const fontClasses = PASSAGE_FONT_CLASSES[fontSize];
+
+  const isSpeakingPassage =
+    speech.status !== 'idle' && speech.activeSource === 'passage';
+  const isLoadingPassageAudio =
+    speech.status === 'loading' && speech.activeSource === 'passage';
+  const isSpeakingChapter =
+    speech.status !== 'idle' && speech.activeSource === 'chapter';
+  const isLoadingChapterAudio =
+    speech.status === 'loading' && speech.activeSource === 'chapter';
+  const playingChapterVerseNumber =
+    isSpeakingChapter && typeof speech.activeQueueItemId === 'number'
+      ? speech.activeQueueItemId
+      : null;
+
+  const stopSpeech = speech.stop;
+  React.useEffect(() => {
+    stopSpeech();
+    setCopiedVerse(false);
+    setCopiedLink(false);
+  }, [verse.bookId, verse.chapter, verse.verse, verse.endVerse, language, stopSpeech]);
+
+  React.useEffect(() => {
+    if (compareTranslationId === verse.translationId) {
+      const nextDefault = getDefaultComparisonVersion(language, verse.translationId);
+      setCompareTranslationId(nextDefault.version.id);
+    }
+  }, [compareTranslationId, language, verse.translationId]);
+
+  // Load full chapter whenever the Chapter tab is active
+  React.useEffect(() => {
+    if (readingTab !== 'chapter') return;
+
+    const alreadyMatches =
+      chapterData &&
+      chapterData.bookId === verse.bookId &&
+      chapterData.chapter === verse.chapter &&
+      chapterData.language === language &&
+      chapterData.translationId === verse.translationId;
+
+    if (alreadyMatches) return;
+
+    chapterAbortRef.current?.abort();
+    const controller = new AbortController();
+    chapterAbortRef.current = controller;
+
+    const load = async () => {
+      try {
+        setChapterLoading(true);
+        setChapterError(null);
+        const result = await fetchChapter(
+          verse.bookId,
+          verse.chapter,
+          language,
+          verse.translationId,
+          controller.signal
+        );
+        if (!controller.signal.aborted) {
+          setChapterData(result);
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (!controller.signal.aborted) {
+          setChapterError(t.chapterLoadError);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setChapterLoading(false);
+        }
+      }
+    };
+
+    void load();
+    return () => controller.abort();
+  }, [
+    readingTab,
+    verse.bookId,
+    verse.chapter,
+    verse.translationId,
+    language,
+    chapterData,
+    t.chapterLoadError,
+  ]);
+
+  // Auto-scroll active verse inside Chapter tab
+  React.useEffect(() => {
+    if (readingTab === 'chapter' && chapterData && activeChapterVerseRef.current) {
+      activeChapterVerseRef.current.scrollIntoView({
+        block: 'nearest',
+        behavior: 'smooth',
+      });
+    }
+  }, [readingTab, chapterData, verse.verse, playingChapterVerseNumber]);
+
+  // Load compared version whenever Compare tab is active
+  React.useEffect(() => {
+    if (readingTab !== 'compare') {
+      compareAbortRef.current?.abort();
+      return;
+    }
+
+    const target = findVersionWithLanguage(compareTranslationId);
+    if (!target || target.version.id === verse.translationId) return;
+
+    compareAbortRef.current?.abort();
+    const controller = new AbortController();
+    compareAbortRef.current = controller;
+
+    const load = async () => {
+      try {
+        setCompareLoading(true);
+        setCompareError(null);
+        const result = await fetchVerse(
+          verse.bookId,
+          verse.chapter,
+          verse.verse,
+          target.language,
+          target.version.id,
+          verse.endVerse,
+          controller.signal
+        );
+        if (!controller.signal.aborted) {
+          setComparedVerse(result);
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (!controller.signal.aborted) {
+          setComparedVerse(null);
+          setCompareError(t.comparisonError);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setCompareLoading(false);
+        }
+      }
+    };
+
+    void load();
+    return () => controller.abort();
+  }, [
+    readingTab,
+    compareTranslationId,
+    verse.bookId,
+    verse.chapter,
+    verse.verse,
+    verse.endVerse,
+    verse.translationId,
+    t.comparisonError,
+  ]);
+
+  const handleStepFont = (delta: -1 | 1) => {
+    setFontSize((current) => {
+      const next = stepReadingFontSize(current, delta);
+      saveReadingFontSize(next);
+      return next;
+    });
+  };
+
+  const startChapterPlayback = React.useCallback(
+    (startIndex: number) => {
+      if (!chapterData || chapterData.verses.length === 0) return;
+      const items = chapterData.verses.map((entry, idx) => ({
+        id: entry.number,
+        text:
+          idx === 0
+            ? `${displayBookName} ${verse.chapter}. ${entry.text}`
+            : entry.text,
+      }));
+      speech.speakQueue(items, language, 'chapter', startIndex);
+    },
+    [chapterData, displayBookName, language, speech, verse.chapter]
+  );
+
+  const handlePrimaryListen = () => {
+    if (readingTab === 'chapter') {
+      if (isLoadingChapterAudio) {
+        speech.stop();
+        return;
+      }
+      if (isSpeakingChapter) {
+        speech.togglePause();
+        return;
+      }
+      startChapterPlayback(0);
+      return;
+    }
+
+    if (isLoadingPassageAudio) {
+      speech.stop();
+      return;
+    }
+    if (isSpeakingPassage) {
+      speech.togglePause();
+      return;
+    }
+    const spokenText = `${displayBookName} ${verse.chapter}, ${rangeLabel}. ${verse.text}`;
+    speech.speak(spokenText, language, 'passage');
+  };
+
+  const isPrimaryAudioActive =
+    readingTab === 'chapter' ? isSpeakingChapter : isSpeakingPassage;
+  const isPrimaryAudioLoading =
+    readingTab === 'chapter' ? isLoadingChapterAudio : isLoadingPassageAudio;
+  const primaryAudioIdleLabel =
+    readingTab === 'chapter' ? t.listenChapter : t.listen;
+
+  const handleCopyVerse = async () => {
+    const primaryLine = `${displayBookName} ${verse.chapter}:${rangeLabel} (${verse.translationName}) — "${verse.text}"`;
+    const formatted =
+      readingTab === 'compare' && comparedVerse
+        ? `${primaryLine}\n\n${getBookName(comparedVerse.bookId, comparedVerse.language)} ${comparedVerse.chapter}:${rangeLabel} (${comparedVerse.translationName}) — "${comparedVerse.text}"`
+        : primaryLine;
+
+    try {
+      await navigator.clipboard.writeText(formatted);
+      setCopiedVerse(true);
+      window.setTimeout(() => setCopiedVerse(false), 2000);
+    } catch {
+      // Clipboard unavailable
+    }
+  };
+
+  const handleShareLink = async () => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('book', verse.bookId);
+    url.searchParams.set('chapter', String(verse.chapter));
+    url.searchParams.set('verse', String(verse.verse));
+    if (verse.endVerse && verse.endVerse > verse.verse) {
+      url.searchParams.set('endVerse', String(verse.endVerse));
+    } else {
+      url.searchParams.delete('endVerse');
+    }
+    url.searchParams.set('lang', language);
+    url.searchParams.set('version', verse.translationId);
+
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // Clipboard unavailable
+    }
+  };
+
+  return (
+    <div className="codex-binding rounded-[18px] p-2.5 sm:p-3.5 md:p-4 relative">
+      {/* Borde cosido dorado interior de la cubierta de cuero */}
+      <div className="pointer-events-none absolute inset-1.5 rounded-[14px] border border-[#d4a853]/25" />
+
+      {/* Bloque físico de páginas abiertas (2 hojas + lomo central) */}
+      <div className="codex-pages-block rounded-md overflow-hidden grid grid-cols-1 lg:grid-cols-2 relative min-h-[640px]">
+        {/* Cinta marcapáginas carmesí colgando del lomo central (clic para guardar favorito) */}
+        <button
+          type="button"
+          onClick={() => onToggleFavorite(verse)}
+          title={isFavorite ? t.favorited : t.favorite}
+          aria-label={isFavorite ? t.favorited : t.favorite}
+          aria-pressed={isFavorite}
+          className={`hidden lg:flex codex-ribbon absolute top-0 left-1/2 -translate-x-1/2 z-20 w-7 items-start justify-center pt-2 transition-all duration-200 ${
+            isFavorite
+              ? 'h-14 bg-gradient-to-b from-[#9c2424] to-[#681616] text-[#f4d483]'
+              : 'h-11 bg-gradient-to-b from-[#7b2824]/85 to-[#541815]/85 text-[#e7c985]/60 hover:h-13 hover:text-[#f4d483]'
+          }`}
+        >
+          <Bookmark
+            className={`w-3.5 h-3.5 ${isFavorite ? 'fill-current' : ''}`}
+            aria-hidden="true"
+          />
+        </button>
+
+        {/* PÁGINA IZQUIERDA: LA SAGRADA ESCRITURA */}
+        <article className="codex-page-left p-6 sm:p-7 lg:px-9 lg:py-7 flex flex-col justify-between gap-5">
+          <div className="space-y-5">
+            {/* Encabezado clásico de hoja bíblica */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#d4bf99]/80 dark:border-[#d4a853]/20">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="font-display text-xs font-semibold uppercase tracking-[0.18em] text-[#8b2626] dark:text-[#d4a853]">
+                  {displayBookName} · {t.chapter} {verse.chapter}
+                </span>
+
+                {/* Selector de versión integrado como metadato impreso */}
+                <div className="relative inline-flex items-center">
+                  <label htmlFor="inline-version-select" className="sr-only">
+                    {t.version}
+                  </label>
+                  <select
+                    id="inline-version-select"
+                    value={verse.translationId}
+                    onChange={(e) => onChangeVersion(e.target.value)}
+                    disabled={isVerseLoading}
+                    className="appearance-none bg-none h-6 rounded border border-[#d4bf99]/80 dark:border-[#d4a853]/25 bg-[#f4ebd8]/75 dark:bg-[#17120d] text-[#6d5230] dark:text-[#d4a853] font-scripture text-xs ps-2.5 pe-6 py-0 cursor-pointer focus:border-[#b88835] focus:ring-0"
+                  >
+                    {versionsForLanguage.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="pointer-events-none absolute end-1.5 h-3 w-3 text-[#8c6734] dark:text-[#d4a853]"
+                    aria-hidden="true"
+                  />
+                </div>
+              </div>
+
+              {/* Acciones discretas de página */}
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onToggleFavorite(verse)}
+                  aria-pressed={isFavorite}
+                  title={isFavorite ? t.favorited : t.favorite}
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs border transition-colors ${
+                    isFavorite
+                      ? 'bg-[#8b2626]/10 dark:bg-[#d4a853]/20 border-[#8b2626]/40 dark:border-[#d4a853]/60 text-[#8b2626] dark:text-[#e7c985]'
+                      : 'border-[#d4bf99]/80 dark:border-[#d4a853]/25 text-[#7a6040] dark:text-[#b59c78] hover:text-[#2a1f16] dark:hover:text-[#efe3cf]'
+                  }`}
+                >
+                  <Bookmark
+                    className={`w-3.5 h-3.5 ${isFavorite ? 'fill-current' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span className="hidden sm:inline">{isFavorite ? t.favorited : t.favorite}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowImageModal(true)}
+                  title={t.createImage}
+                  aria-label={t.createImage}
+                  className="p-1.5 rounded border border-[#d4bf99]/80 dark:border-[#d4a853]/25 text-[#7a6040] dark:text-[#b59c78] hover:text-[#2a1f16] dark:hover:text-[#efe3cf] transition-colors"
+                >
+                  <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCopyVerse}
+                  title={copiedVerse ? t.copied : t.copy}
+                  aria-label={copiedVerse ? t.copied : t.copy}
+                  className="p-1.5 rounded border border-[#d4bf99]/80 dark:border-[#d4a853]/25 text-[#7a6040] dark:text-[#b59c78] hover:text-[#2a1f16] dark:hover:text-[#efe3cf] transition-colors"
+                >
+                  {copiedVerse ? (
+                    <Check className="w-3.5 h-3.5 text-[#4f773c] dark:text-[#9cc981]" aria-hidden="true" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleShareLink}
+                  title={copiedLink ? t.linkCopied : t.share}
+                  aria-label={copiedLink ? t.linkCopied : t.share}
+                  className="p-1.5 rounded border border-[#d4bf99]/80 dark:border-[#d4a853]/25 text-[#7a6040] dark:text-[#b59c78] hover:text-[#2a1f16] dark:hover:text-[#efe3cf] transition-colors"
+                >
+                  {copiedLink ? (
+                    <Check className="w-3.5 h-3.5 text-[#4f773c] dark:text-[#9cc981]" aria-hidden="true" />
+                  ) : (
+                    <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Pestañas editoriales discretas de vista de página */}
+            <div
+              role="tablist"
+              className="grid grid-cols-3 border-b border-[#d4bf99]/75 dark:border-[#d4a853]/20"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={readingTab === 'passage'}
+                onClick={() => setReadingTab('passage')}
+                className={`inline-flex items-center justify-center gap-1.5 py-2 font-display text-[11px] sm:text-xs font-semibold uppercase tracking-[0.1em] border-b-2 -mb-px transition-colors ${
+                  readingTab === 'passage'
+                    ? 'border-[#8b2626] dark:border-[#d4a853] text-[#291e14] dark:text-[#f2e6d0]'
+                    : 'border-transparent text-[#856b49] dark:text-[#967f60] hover:text-[#291e14] dark:hover:text-[#e7d6ba]'
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{t.tabPassage}</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={readingTab === 'chapter'}
+                onClick={() => setReadingTab('chapter')}
+                className={`inline-flex items-center justify-center gap-1.5 py-2 font-display text-[11px] sm:text-xs font-semibold uppercase tracking-[0.1em] border-b-2 -mb-px transition-colors ${
+                  readingTab === 'chapter'
+                    ? 'border-[#8b2626] dark:border-[#d4a853] text-[#291e14] dark:text-[#f2e6d0]'
+                    : 'border-transparent text-[#856b49] dark:text-[#967f60] hover:text-[#291e14] dark:hover:text-[#e7d6ba]'
+                }`}
+              >
+                <BookText className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{t.tabChapter}</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={readingTab === 'compare'}
+                onClick={() => setReadingTab('compare')}
+                className={`inline-flex items-center justify-center gap-1.5 py-2 font-display text-[11px] sm:text-xs font-semibold uppercase tracking-[0.1em] border-b-2 -mb-px transition-colors ${
+                  readingTab === 'compare'
+                    ? 'border-[#8b2626] dark:border-[#d4a853] text-[#291e14] dark:text-[#f2e6d0]'
+                    : 'border-transparent text-[#856b49] dark:text-[#967f60] hover:text-[#291e14] dark:hover:text-[#e7d6ba]'
+                }`}
+              >
+                <Columns2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{t.tabCompare}</span>
+              </button>
+            </div>
+
+            {/* CUERPO SAGRADO DE LA PÁGINA IZQUIERDA */}
+            <div className="min-h-[300px] flex flex-col justify-center">
+              {readingTab === 'passage' && (
+                <div className="py-5 sm:py-8 space-y-6">
+                  {/* Título monumental de la cita */}
+                  <div className="text-center space-y-2">
+                    <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-[0.08em] text-[#291e14] dark:text-[#f4e8d2]">
+                      {displayBookName} {verse.chapter}:{rangeLabel}
+                    </h1>
+                    <div className="flex items-center justify-center gap-3 text-[#b88835]/80 dark:text-[#d4a853]/50">
+                      <span className="h-px w-12 bg-current" />
+                      <span className="text-xs select-none" aria-hidden="true">✦</span>
+                      <span className="h-px w-12 bg-current" />
+                    </div>
+                  </div>
+
+                  {/* Pasaje con Capitular Iluminada */}
+                  <div className="px-1 sm:px-3">
+                    <PassageText verse={verse} fontSize={fontSize} dropCap />
+                  </div>
+
+                  {/* Ornamento de cierre */}
+                  <div className="text-center pt-2">
+                    <span className="font-scripture italic text-sm text-[#8a704d] dark:text-[#9c8465]">
+                      — {verse.translationName} —
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {readingTab === 'chapter' && (
+                <div className="space-y-3 py-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h1 className="font-display text-lg font-semibold tracking-[0.08em] text-[#291e14] dark:text-[#f2e6d0]">
+                      {displayBookName} {verse.chapter}
+                    </h1>
+                    <span className="font-scripture italic text-xs text-[#856b49] dark:text-[#9c8465]">
+                      {t.chapterClickHint}
+                    </span>
+                  </div>
+
+                  {chapterLoading ? (
+                    <div className="flex items-center justify-center gap-2 py-12 font-scripture italic text-base text-[#7a6040] dark:text-[#b59c78]">
+                      <Loader2 className="w-4 h-4 animate-spin text-[#b88835]" aria-hidden="true" />
+                      <span>{t.loadingChapter}</span>
+                    </div>
+                  ) : chapterError ? (
+                    <p role="alert" className="font-scripture text-sm text-[#8b2626] dark:text-[#e07a6d] py-6 text-center">
+                      {chapterError}
+                    </p>
+                  ) : chapterData ? (
+                    <div className="max-h-[420px] overflow-y-auto codex-scroll pe-2 space-y-1">
+                      {chapterData.verses.map((entry, idx) => {
+                        const isCurrentlySpoken = playingChapterVerseNumber === entry.number;
+                        const isHighlighted =
+                          entry.number >= verse.verse && entry.number <= lastVerseInSelection;
+                        const shouldScrollTarget =
+                          playingChapterVerseNumber !== null
+                            ? isCurrentlySpoken
+                            : entry.number === verse.verse;
+
+                        return (
+                          <button
+                            key={entry.number}
+                            ref={shouldScrollTarget ? activeChapterVerseRef : undefined}
+                            type="button"
+                            onClick={() => {
+                              if (isSpeakingChapter) {
+                                startChapterPlayback(idx);
+                              } else {
+                                onNavigateVerse(entry.number);
+                              }
+                            }}
+                            className={`w-full text-start px-3 py-2 rounded-md leading-relaxed transition-colors ${
+                              isCurrentlySpoken
+                                ? 'bg-[#e7c985]/35 dark:bg-[#d4a853]/20 text-[#1d140c] dark:text-[#fff7e6] ring-1 ring-[#b88835] dark:ring-[#d4a853]'
+                                : isHighlighted
+                                  ? 'bg-[#8b2626]/10 dark:bg-[#8b2626]/25 text-[#291e14] dark:text-[#f4e8d2] ring-1 ring-[#8b2626]/35 dark:ring-[#d4a853]/40'
+                                  : 'text-[#362719] dark:text-[#ded0b8] hover:bg-[#efe2c6]/60 dark:hover:bg-[#261e16]'
+                            }`}
+                          >
+                            <span className="inline-flex items-center gap-1 min-w-[2rem] font-display font-bold tabular-nums text-[11px] text-[#8b2626] dark:text-[#d4a853]">
+                              {isCurrentlySpoken && (
+                                <Volume2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              )}
+                              <span>{entry.number}</span>
+                            </span>
+                            <span className={`font-scripture ${fontClasses.chapter}`}>
+                              {entry.text}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+              )}
+
+              {readingTab === 'compare' && (
+                <div className="space-y-4 py-2">
+                  <h1 className="font-display text-xl font-semibold tracking-[0.08em] text-center text-[#291e14] dark:text-[#f2e6d0]">
+                    {displayBookName} {verse.chapter}:{rangeLabel}
+                  </h1>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#d4bf99]/80 dark:divide-[#d4a853]/20 border-y border-[#d4bf99]/70 dark:border-[#d4a853]/20">
+                    {/* Columna 1 */}
+                    <div className="py-4 sm:pe-5 space-y-3">
+                      <div className="h-7 flex items-center">
+                        <span className="font-display text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8b2626] dark:text-[#d4a853]">
+                          {verse.translationName}
+                        </span>
+                      </div>
+                      <PassageText verse={verse} fontSize={fontSize} compact />
+                    </div>
+
+                    {/* Columna 2 */}
+                    <div className="py-4 sm:ps-5 space-y-3">
+                      <div className="relative h-7 flex items-center">
+                        <label htmlFor="compare-version" className="sr-only">
+                          {t.compareWith}
+                        </label>
+                        <select
+                          id="compare-version"
+                          value={compareTranslationId}
+                          onChange={(e) => setCompareTranslationId(e.target.value)}
+                          className="appearance-none bg-none w-full h-7 rounded border border-[#d4bf99] dark:border-[#d4a853]/30 bg-[#f4ebd8]/75 dark:bg-[#17120d] text-[#6d5230] dark:text-[#e7c985] font-display text-[11px] font-semibold uppercase tracking-wide ps-2.5 pe-7 py-0 focus:border-[#b88835] focus:ring-0"
+                        >
+                          {comparisonGroups.map((group) => (
+                            <optgroup key={group.language} label={group.label}>
+                              {group.versions.map((v) => (
+                                <option key={v.id} value={v.id}>
+                                  {v.name}
+                                </option>
+                              ))}
+                            </optgroup>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          className="pointer-events-none absolute end-2 h-3.5 w-3.5 text-[#8c6734] dark:text-[#d4a853]"
+                          aria-hidden="true"
+                        />
+                      </div>
+
+                      {compareLoading ? (
+                        <div className="flex items-center gap-2 py-4 font-scripture italic text-sm text-[#7a6040] dark:text-[#b59c78]">
+                          <Loader2 className="w-4 h-4 animate-spin text-[#b88835]" aria-hidden="true" />
+                          <span>{t.loadingComparison}</span>
+                        </div>
+                      ) : compareError ? (
+                        <p role="alert" className="font-scripture text-sm text-[#8b2626] dark:text-[#e07a6d]">
+                          {compareError}
+                        </p>
+                      ) : comparedVerse ? (
+                        <PassageText verse={comparedVerse} fontSize={fontSize} compact />
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* PIE DE PÁGINA IZQUIERDA: Dock de Voz Neural + A-/A+ + Pasar página */}
+          <div className="space-y-4">
+            {/* Barra discreta de Voz Neural y tamaño de lectura */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-md bg-[#efe3cb]/75 dark:bg-[#15100c]/85 border border-[#d4bf99]/80 dark:border-[#d4a853]/20">
+              {speech.isSupported ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={readingTab === 'chapter' && (!chapterData || chapterLoading)}
+                    onClick={handlePrimaryListen}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded font-display text-[11px] font-semibold uppercase tracking-[0.1em] transition-colors disabled:opacity-45 ${
+                      isPrimaryAudioActive
+                        ? 'bg-[#6b1b1b] text-[#f4d483] dark:bg-[#d4a853] dark:text-[#19110a]'
+                        : 'bg-[#8b2626] hover:bg-[#6e1c1c] text-[#fbf5e8] dark:bg-[#b88835] dark:hover:bg-[#d4a853] dark:text-[#19110a]'
+                    }`}
+                  >
+                    {isPrimaryAudioLoading ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        <span>{t.loadingAudio}</span>
+                      </>
+                    ) : isPrimaryAudioActive ? (
+                      speech.status === 'paused' ? (
+                        <>
+                          <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                          <span>{t.resumeAudio}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Pause className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                          <span>{t.pauseAudio}</span>
+                        </>
+                      )
+                    ) : (
+                      <>
+                        <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{primaryAudioIdleLabel}</span>
+                      </>
+                    )}
+                  </button>
+
+                  {isPrimaryAudioActive && !isPrimaryAudioLoading && (
+                    <button
+                      type="button"
+                      onClick={speech.stop}
+                      aria-label={t.stopAudio}
+                      className="inline-flex items-center gap-1 px-2 py-1.5 rounded text-xs border border-[#d4bf99] dark:border-[#d4a853]/25 bg-[#fffdf7] dark:bg-[#201812] text-[#6d5230] dark:text-[#d9c7a8] hover:text-[#8b2626] transition-colors"
+                    >
+                      <Square className="w-3 h-3 fill-current" aria-hidden="true" />
+                      <span>{t.stopAudio}</span>
+                    </button>
+                  )}
+
+                  {playingChapterVerseNumber !== null && chapterData && (
+                    <span className="px-2 py-0.5 rounded text-[11px] font-semibold tabular-nums bg-[#b88835]/20 text-[#6e4c1e] dark:text-[#e7c985]">
+                      {t.readingVerseLabel} {playingChapterVerseNumber}/{chapterData.totalVerses}
+                    </span>
+                  )}
+
+                  {/* Selector de voz */}
+                  <div className="relative">
+                    <label htmlFor="tts-voice-select" className="sr-only">
+                      {t.voiceLabel}
+                    </label>
+                    <select
+                      id="tts-voice-select"
+                      value={speech.selectedVoiceId}
+                      onChange={(e) => speech.setSelectedVoiceId(e.target.value)}
+                      className="appearance-none bg-none h-7 max-w-[165px] rounded border border-[#d4bf99] dark:border-[#d4a853]/25 bg-[#fffdf7] dark:bg-[#201812] text-[#3c2a1a] dark:text-[#e9dac0] text-[11px] font-medium ps-2 pe-6 py-0 focus:border-[#b88835] focus:ring-0"
+                    >
+                      <optgroup label={t.neuralVoicesGroup}>
+                        {neuralVoices.map((voice) => (
+                          <option key={voice.id} value={`neural:${voice.id}`}>
+                            {voice.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                      {speech.browserVoices.length > 0 && (
+                        <optgroup label={t.browserVoicesGroup}>
+                          {speech.browserVoices.map((voice) => (
+                            <option key={voice.voiceURI} value={`browser:${voice.voiceURI}`}>
+                              {voice.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                    </select>
+                    <ChevronDown
+                      className="pointer-events-none absolute end-1.5 top-1/2 -translate-y-1/2 h-3 w-3 text-[#8c6734] dark:text-[#c7a978]"
+                      aria-hidden="true"
+                    />
+                  </div>
+
+                  {/* Velocidad */}
+                  <div
+                    role="group"
+                    aria-label={t.speechSpeed}
+                    className="inline-flex items-center rounded border border-[#d4bf99] dark:border-[#d4a853]/25 bg-[#fffdf7] dark:bg-[#201812] p-0.5"
+                  >
+                    {SPEECH_RATES.map((rateOption) => {
+                      const active = speech.rate === rateOption;
+                      return (
+                        <button
+                          key={rateOption}
+                          type="button"
+                          onClick={() => speech.setRate(rateOption)}
+                          aria-pressed={active}
+                          className={`px-1.5 py-0.5 rounded-sm text-[11px] font-semibold tabular-nums transition-colors ${
+                            active
+                              ? 'bg-[#8b2626] text-[#fbf5e8] dark:bg-[#b88835] dark:text-[#19110a]'
+                              : 'text-[#7a6040] dark:text-[#a8906e] hover:text-[#291e14] dark:hover:text-[#f2e6d0]'
+                          }`}
+                        >
+                          {rateOption}×
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div />
+              )}
+
+              {/* A- / A+ */}
+              <div
+                role="group"
+                aria-label={t.readingSize}
+                className="inline-flex items-center rounded border border-[#d4bf99] dark:border-[#d4a853]/25 bg-[#fffdf7] dark:bg-[#201812] p-0.5 ms-auto"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleStepFont(-1)}
+                  disabled={!canDecreaseFont}
+                  aria-label={t.decreaseFontSize}
+                  className="px-2 py-0.5 font-display text-[11px] font-semibold text-[#3c2a1a] dark:text-[#e9dac0] hover:bg-[#efe2c6] dark:hover:bg-[#2d2219] disabled:opacity-35 transition-colors"
+                >
+                  A-
+                </button>
+                <span className="h-3 w-px bg-[#d4bf99] dark:bg-[#d4a853]/25" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={() => handleStepFont(1)}
+                  disabled={!canIncreaseFont}
+                  aria-label={t.increaseFontSize}
+                  className="px-2 py-0.5 font-display text-[11px] font-semibold text-[#3c2a1a] dark:text-[#e9dac0] hover:bg-[#efe2c6] dark:hover:bg-[#2d2219] disabled:opacity-35 transition-colors"
+                >
+                  A+
+                </button>
+              </div>
+            </div>
+
+            {/* Pasar página (folio inferior clásico) */}
+            <div className="pt-3 border-t border-[#d4bf99]/60 dark:border-[#d4a853]/15 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                disabled={!canGoPrevious || isVerseLoading}
+                onClick={() => onNavigateVerse(verse.verse - 1)}
+                className="inline-flex items-center gap-1 font-display text-xs font-semibold uppercase tracking-[0.12em] text-[#6d5230] dark:text-[#d4a853] hover:text-[#8b2626] dark:hover:text-[#f4d483] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+              >
+                <ChevronLeft className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
+                <span>{t.previousVerse}</span>
+              </button>
+
+              <span className="font-display text-[11px] tracking-[0.18em] tabular-nums text-[#8a704d] dark:text-[#8c7556]">
+                {rangeLabel} / {verse.totalVerses}
+              </span>
+
+              <button
+                type="button"
+                disabled={!canGoNext || isVerseLoading}
+                onClick={() => onNavigateVerse(lastVerseInSelection + 1)}
+                className="inline-flex items-center gap-1 font-display text-xs font-semibold uppercase tracking-[0.12em] text-[#6d5230] dark:text-[#d4a853] hover:text-[#8b2626] dark:hover:text-[#f4d483] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+              >
+                <span>{t.nextVerse}</span>
+                <ChevronRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </article>
+
+        {/* PÁGINA DERECHA: CRÓNICA E ILUSTRACIÓN DE LA ERA */}
+        <EraGuidePanel
+          verse={verse}
+          language={language}
+          fontSize={fontSize}
+          speech={speech}
+        />
+      </div>
+
+      {showImageModal && (
+        <VerseImageModal
+          verse={verse}
+          language={language}
+          onClose={() => setShowImageModal(false)}
+        />
+      )}
+    </div>
+  );
+}

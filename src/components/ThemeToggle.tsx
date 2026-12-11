@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sun, Moon } from 'lucide-react';
+import { Sun, Flame } from 'lucide-react';
 import { ThemeContext } from '../contexts/ThemeContext';
 import { translations } from '../data/translations';
 import { BibleLanguage } from '../types/bible';
@@ -16,13 +16,14 @@ export function ThemeToggle({ language }: ThemeToggleProps) {
     <button
       type="button"
       onClick={toggleTheme}
-      className="p-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 shadow-sm transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+      title={theme === 'light' ? t.enableDarkMode : t.enableLightMode}
+      className="h-9 w-9 inline-flex items-center justify-center rounded-md border border-[#c7a978]/50 dark:border-[#d4a853]/30 bg-[#fbf5e8]/90 dark:bg-[#231912]/90 text-[#6e4c1e] dark:text-[#e7c985] hover:border-[#b88835] dark:hover:border-[#d4a853]/70 transition-colors focus:outline-none focus:ring-1 focus:ring-[#b88835]"
       aria-label={theme === 'light' ? t.enableDarkMode : t.enableLightMode}
     >
       {theme === 'light' ? (
-        <Moon className="w-5 h-5" aria-hidden="true" />
+        <Flame className="w-4 h-4" aria-hidden="true" />
       ) : (
-        <Sun className="w-5 h-5" aria-hidden="true" />
+        <Sun className="w-4 h-4" aria-hidden="true" />
       )}
     </button>
   );

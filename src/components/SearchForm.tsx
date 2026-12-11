@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, BookOpen, ChevronDown, Search, Sparkles } from 'lucide-react';
+import { ArrowRight, BookOpen, ChevronDown, Search } from 'lucide-react';
 import { bibleBookList, bibleBooksById } from '../data/books';
 import { getBookName } from '../data/bookTranslations';
 import { bibleVersionsByLanguage, getDefaultBibleVersion } from '../data/bibleVersions';
@@ -154,18 +154,18 @@ export function SearchForm({
   };
 
   return (
-    <div className="w-full max-w-3xl mx-auto bg-white dark:bg-slate-800/95 rounded-2xl shadow-lg shadow-slate-200/60 dark:shadow-black/30 border border-slate-200/80 dark:border-slate-700/80 p-5 sm:p-7 space-y-6 transition-colors duration-200">
+    <div className="w-full bg-[#fbf5e8] dark:bg-[#1e1711] rounded-xl shadow-lg shadow-[#2a1d15]/15 dark:shadow-black/50 border border-[#c7a978]/70 dark:border-[#d4a853]/30 p-5 sm:p-7 space-y-6 transition-colors duration-200">
       {/* Búsqueda rápida por cita */}
       <form onSubmit={handleQuickSearch} className="space-y-2">
         <label
           htmlFor="quick-search"
-          className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+          className="block font-display text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7c5d32] dark:text-[#d4a853]"
         >
           {t.quickSearchLabel}
         </label>
         <div className="relative flex items-center">
           <Search
-            className="pointer-events-none absolute start-3.5 h-4 w-4 text-slate-400"
+            className="pointer-events-none absolute start-3.5 h-4 w-4 text-[#8c6734] dark:text-[#b5966a]"
             aria-hidden="true"
           />
           <input
@@ -177,33 +177,38 @@ export function SearchForm({
               if (quickError) setQuickError(null);
             }}
             placeholder={t.quickSearchPlaceholder}
-            className="block w-full h-11 rounded-xl border-slate-300 dark:border-slate-600 bg-slate-50/70 dark:bg-slate-900/60 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 ps-10 pe-12 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+            className="block w-full h-11 rounded-md border-[#c7a978]/70 dark:border-[#d4a853]/30 bg-[#fffdf7] dark:bg-[#15100c] text-[#2a1f16] dark:text-[#f2e6d0] placeholder:text-[#967e5c] dark:placeholder:text-[#7f6a4f] ps-10 pe-12 font-scripture text-base shadow-inner focus:border-[#b88835] focus:ring-[#b88835]"
           />
           <button
             type="submit"
             disabled={isLoading || !quickQuery.trim()}
             aria-label={t.search}
-            className="absolute end-1.5 inline-flex items-center justify-center h-8 w-8 rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+            className="absolute end-1.5 inline-flex items-center justify-center h-8 w-8 rounded text-[#fbf5e8] bg-[#8b2626] hover:bg-[#6e1c1c] dark:bg-[#b88835] dark:text-[#19110a] dark:hover:bg-[#d4a853] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
           >
             <ArrowRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
           </button>
         </div>
         {quickError && (
-          <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+          <p role="alert" className="text-xs text-[#8b2626] dark:text-[#e07a6d]">
             {quickError}
           </p>
         )}
       </form>
 
-      <div className="border-t border-slate-200/70 dark:border-slate-700/70" />
+      {/* Ornamento divisor clásico */}
+      <div className="flex items-center gap-3 text-[#b88835]/70 dark:text-[#d4a853]/40">
+        <div className="h-px flex-1 bg-current" />
+        <span className="text-xs select-none" aria-hidden="true">✦</span>
+        <div className="h-px flex-1 bg-current" />
+      </div>
 
-      {/* Selector guiado */}
+      {/* Índice guiado de Libro / Versión / Capítulo / Versículo */}
       <form onSubmit={handleGuidedSubmit} className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label
               htmlFor="book"
-              className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5"
+              className="block font-display text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6d5230] dark:text-[#c7a978] mb-1.5"
             >
               {t.book}
             </label>
@@ -212,7 +217,7 @@ export function SearchForm({
                 id="book"
                 value={bookId}
                 onChange={(e) => handleBookChange(e.target.value)}
-                className="appearance-none bg-none w-full h-11 rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900/70 text-slate-900 dark:text-slate-100 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm ps-3.5 pe-9"
+                className="appearance-none bg-none w-full h-11 rounded-md border-[#c7a978]/70 dark:border-[#d4a853]/30 bg-[#fffdf7] dark:bg-[#15100c] text-[#2a1f16] dark:text-[#f2e6d0] focus:border-[#b88835] focus:ring-[#b88835] font-scripture text-base ps-3.5 pe-9"
               >
                 {bibleBookList.map((book) => (
                   <option key={book.id} value={book.id}>
@@ -221,7 +226,7 @@ export function SearchForm({
                 ))}
               </select>
               <ChevronDown
-                className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
+                className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8c6734] dark:text-[#c7a978]"
                 aria-hidden="true"
               />
             </div>
@@ -230,7 +235,7 @@ export function SearchForm({
           <div>
             <label
               htmlFor="version"
-              className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5"
+              className="block font-display text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6d5230] dark:text-[#c7a978] mb-1.5"
             >
               {t.version}
             </label>
@@ -239,7 +244,7 @@ export function SearchForm({
                 id="version"
                 value={translationId}
                 onChange={(e) => setTranslationId(e.target.value)}
-                className="appearance-none bg-none w-full h-11 rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900/70 text-slate-900 dark:text-slate-100 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm ps-3.5 pe-9"
+                className="appearance-none bg-none w-full h-11 rounded-md border-[#c7a978]/70 dark:border-[#d4a853]/30 bg-[#fffdf7] dark:bg-[#15100c] text-[#2a1f16] dark:text-[#f2e6d0] focus:border-[#b88835] focus:ring-[#b88835] font-scripture text-base ps-3.5 pe-9"
               >
                 {versions.map((version) => (
                   <option key={version.id} value={version.id}>
@@ -248,7 +253,7 @@ export function SearchForm({
                 ))}
               </select>
               <ChevronDown
-                className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
+                className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8c6734] dark:text-[#c7a978]"
                 aria-hidden="true"
               />
             </div>
@@ -260,11 +265,11 @@ export function SearchForm({
             <div className="flex items-center justify-between gap-1 mb-1.5">
               <label
                 htmlFor="chapter"
-                className="text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
+                className="font-display text-[11px] font-semibold uppercase tracking-[0.1em] text-[#6d5230] dark:text-[#c7a978] whitespace-nowrap"
               >
                 {t.chapter}
               </label>
-              <span className="text-[11px] tabular-nums text-slate-400 dark:text-slate-500 whitespace-nowrap">
+              <span className="text-[11px] tabular-nums text-[#8e7452] dark:text-[#8c7455] whitespace-nowrap">
                 1–{selectedBook.chapters}
               </span>
             </div>
@@ -279,14 +284,14 @@ export function SearchForm({
                 setChapterInput(e.target.value);
                 setValidationError(null);
               }}
-              className="block w-full h-11 rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900/70 text-slate-900 dark:text-slate-100 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
+              className="block w-full h-11 rounded-md border-[#c7a978]/70 dark:border-[#d4a853]/30 bg-[#fffdf7] dark:bg-[#15100c] text-[#2a1f16] dark:text-[#f2e6d0] focus:border-[#b88835] focus:ring-[#b88835] font-scripture text-base"
             />
           </div>
 
           <div className="sm:col-span-3">
             <label
               htmlFor="verse"
-              className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5 whitespace-nowrap"
+              className="block font-display text-[11px] font-semibold uppercase tracking-[0.1em] text-[#6d5230] dark:text-[#c7a978] mb-1.5 whitespace-nowrap"
             >
               {t.verse}
             </label>
@@ -300,7 +305,7 @@ export function SearchForm({
                 setVerseInput(e.target.value);
                 setValidationError(null);
               }}
-              className="block w-full h-11 rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900/70 text-slate-900 dark:text-slate-100 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
+              className="block w-full h-11 rounded-md border-[#c7a978]/70 dark:border-[#d4a853]/30 bg-[#fffdf7] dark:bg-[#15100c] text-[#2a1f16] dark:text-[#f2e6d0] focus:border-[#b88835] focus:ring-[#b88835] font-scripture text-base"
             />
           </div>
 
@@ -308,11 +313,11 @@ export function SearchForm({
             <div className="flex items-center justify-between gap-1 mb-1.5">
               <label
                 htmlFor="end-verse"
-                className="text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
+                className="font-display text-[11px] font-semibold uppercase tracking-[0.1em] text-[#6d5230] dark:text-[#c7a978] whitespace-nowrap"
               >
                 {t.endVerse}
               </label>
-              <span className="text-[11px] text-slate-400 dark:text-slate-500 whitespace-nowrap">
+              <span className="text-[11px] text-[#8e7452] dark:text-[#8c7455] whitespace-nowrap">
                 {t.optionalShort}
               </span>
             </div>
@@ -326,7 +331,7 @@ export function SearchForm({
                 setEndVerseInput(e.target.value);
                 setValidationError(null);
               }}
-              className="block w-full h-11 rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900/70 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
+              className="block w-full h-11 rounded-md border-[#c7a978]/70 dark:border-[#d4a853]/30 bg-[#fffdf7] dark:bg-[#15100c] text-[#2a1f16] dark:text-[#f2e6d0] placeholder:text-[#967e5c] focus:border-[#b88835] focus:ring-[#b88835] font-scripture text-base"
             />
           </div>
 
@@ -334,10 +339,10 @@ export function SearchForm({
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full h-11 flex items-center justify-center gap-2 px-4 rounded-xl shadow-sm shadow-indigo-500/20 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-offset-slate-800 transition-colors disabled:opacity-50"
+              className="w-full h-11 flex items-center justify-center gap-2 px-4 rounded-md font-display text-xs font-semibold uppercase tracking-[0.14em] text-[#fbf5e8] bg-gradient-to-b from-[#8b2626] to-[#6b1b1b] hover:from-[#9c2d2d] hover:to-[#7a2020] dark:from-[#c49642] dark:to-[#9b7128] dark:text-[#19110a] dark:hover:from-[#d4a853] dark:hover:to-[#ad8030] border border-[#d4a853]/40 shadow-sm transition-all disabled:opacity-50"
             >
               {isLoading ? (
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current" />
               ) : (
                 <>
                   <BookOpen className="w-4 h-4" aria-hidden="true" />
@@ -349,17 +354,16 @@ export function SearchForm({
         </div>
 
         {validationError && (
-          <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          <p role="alert" className="text-sm text-[#8b2626] dark:text-[#e07a6d]">
             {validationError}
           </p>
         )}
       </form>
 
-      {/* Chips de versículos sugeridos en grilla simétrica */}
+      {/* Pasajes célebres estilo índice */}
       <div className="pt-1">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 mb-2.5">
-          <Sparkles className="w-3.5 h-3.5 text-indigo-500" aria-hidden="true" />
-          <span>{t.popularVerses}</span>
+        <div className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7c5d32] dark:text-[#b5966a] mb-2.5">
+          ✦ {t.popularVerses}
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {featuredVerses.map((item) => {
@@ -376,10 +380,10 @@ export function SearchForm({
                 type="button"
                 disabled={isLoading}
                 onClick={() => handleFeaturedClick(item.bookId, item.chapter, item.verse)}
-                className={`px-3 py-2 rounded-xl text-xs font-medium border text-center truncate transition-colors ${
+                className={`px-3 py-2 rounded-md font-scripture text-sm font-medium border text-center truncate transition-colors ${
                   isActive
-                    ? 'bg-indigo-600 text-white border-indigo-600 dark:bg-indigo-500 dark:border-indigo-500'
-                    : 'bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400 hover:text-indigo-600 dark:hover:border-indigo-500 dark:hover:text-indigo-300'
+                    ? 'bg-[#8b2626] text-[#fbf5e8] border-[#8b2626] dark:bg-[#b88835] dark:text-[#19110a] dark:border-[#b88835]'
+                    : 'bg-[#f4ebd8]/80 dark:bg-[#16110d] text-[#3c2a1a] dark:text-[#dfd0b8] border-[#d3be97] dark:border-[#d4a853]/25 hover:border-[#8b2626]/60 dark:hover:border-[#d4a853]/70 hover:text-[#8b2626] dark:hover:text-[#e7c985]'
                 }`}
               >
                 {label}

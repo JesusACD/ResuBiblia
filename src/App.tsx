@@ -1,12 +1,11 @@
 import React from 'react';
-import { BookOpen } from 'lucide-react';
+import { TopBar } from './components/TopBar';
 import { SearchForm } from './components/SearchForm';
-import { VerseCard } from './components/VerseCard';
+import { ScriptureStudio } from './components/ScriptureStudio';
 import { ErrorMessage } from './components/ErrorMessage';
-import { LanguageSelector } from './components/LanguageSelector';
-import { ThemeToggle } from './components/ThemeToggle';
 import { SavedVersesPanel } from './components/SavedVersesPanel';
 import { DailyVerseCard } from './components/DailyVerseCard';
+import { LibraryDrawer } from './components/LibraryDrawer';
 import { ApiError, fetchVerse } from './services/bibleApi';
 import { BibleLanguage, BibleVerse, SearchFormData } from './types/bible';
 import { getDefaultBibleVersion, resolveBibleVersion } from './data/bibleVersions';
@@ -48,6 +47,7 @@ function App() {
   const [language, setLanguage] = React.useState<BibleLanguage>(getInitialLanguage);
   const [favorites, setFavorites] = React.useState<SavedVerseItem[]>(() => loadFavorites());
   const [history, setHistory] = React.useState<SavedVerseItem[]>(() => loadHistory());
+  const [showLibrary, setShowLibrary] = React.useState(false);
 
   const lastQueryRef = React.useRef<{
     bookId: string;
@@ -245,6 +245,18 @@ function App() {
     );
   };
 
+  const handleChangeVersion = (nextTranslationId: string) => {
+    if (!verse) return;
+    void executeFetch(
+      verse.bookId,
+      verse.chapter,
+      verse.verse,
+      language,
+      nextTranslationId,
+      verse.endVerse
+    );
+  };
+
   const handleToggleFavorite = (target: BibleVerse) => {
     const key = getVerseKey(target);
     setFavorites((prev) => {
@@ -330,88 +342,97 @@ function App() {
     : false;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-indigo-50/40 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950/20 text-slate-900 dark:text-slate-100 transition-colors duration-200">
-      {/* Barra superior integrada */}
-      <header className="sticky top-0 z-40 backdrop-blur-md bg-white/80 dark:bg-slate-900/80 border-b border-slate-200/70 dark:border-slate-800/80">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={handleResetHome}
-            className="flex items-center gap-2.5 text-start focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded-xl"
-          >
-            <div className="p-2 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/25">
-              <BookOpen className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-              {t.title}
-            </span>
-          </button>
+    <div className="min-h-screen codex-desk text-[#291e14] dark:text-[#efe3cf] transition-colors duration-300">
+      <TopBar
+        language={language}
+        onLanguageChange={handleLanguageChange}
+        activeVerse={verse}
+        isLoading={isLoading}
+        savedCount={favorites.length}
+        onSearch={handleSearch}
+        onResetHome={handleResetHome}
+        onOpenLibrary={() => setShowLibrary(true)}
+      />
 
-          <div className="flex items-center gap-2.5">
-            <ThemeToggle language={language} />
-            <LanguageSelector value={language} onChange={handleLanguageChange} />
-          </div>
-        </div>
-      </header>
+      <main className={verse ? 'py-3 sm:py-4 px-3 sm:px-6' : 'py-8 sm:py-12 px-4 sm:px-6'}>
+        {verse ? (
+          /* EL LIBRO SAGRADO ABIERTO EN DOS PÁGINAS */
+          <div className="max-w-7xl mx-auto space-y-5">
+            {error && (
+              <div className="flex justify-center">
+                <ErrorMessage message={error} />
+              </div>
+            )}
 
-      <main className="py-8 sm:py-12 px-4 sm:px-6">
-        <div className="max-w-5xl mx-auto space-y-8">
-          {/* Hero compacto */}
-          <div className="text-center max-w-2xl mx-auto space-y-2.5">
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-              {t.title}
-            </h1>
-            <p className="text-base sm:text-lg text-slate-600 dark:text-slate-400">
-              {t.subtitle}
-            </p>
-          </div>
-
-          {/* Versículo del día en la portada (0 tokens de IA) */}
-          {!verse && !isLoading && (
-            <DailyVerseCard
-              language={language}
-              onSelectVerse={handleSelectDailyVerse}
-            />
-          )}
-
-          {/* Buscador */}
-          <SearchForm
-            onSearch={handleSearch}
-            isLoading={isLoading}
-            language={language}
-            activeVerse={verse}
-          />
-
-          {/* Error */}
-          {error && (
-            <div className="flex justify-center">
-              <ErrorMessage message={error} />
-            </div>
-          )}
-
-          {/* Tarjeta de versículo/rango + capítulo completo + análisis IA bajo demanda */}
-          {verse && (
-            <VerseCard
+            <ScriptureStudio
               verse={verse}
               language={language}
               isFavorite={isCurrentFavorite}
+              isVerseLoading={isLoading}
               onToggleFavorite={handleToggleFavorite}
               onNavigateVerse={handleNavigateVerse}
-              isVerseLoading={isLoading}
+              onChangeVersion={handleChangeVersion}
             />
-          )}
+          </div>
+        ) : (
+          /* PORTADA DEL CÓDICE Y PÁGINA PRELIMINAR */
+          <div className="max-w-3xl mx-auto space-y-7">
+            <div className="text-center space-y-3 py-2">
+              <div className="flex items-center justify-center gap-3 text-[#b88835] dark:text-[#d4a853]">
+                <span className="h-px w-12 bg-current opacity-60" />
+                <span className="text-sm select-none" aria-hidden="true">✦</span>
+                <span className="h-px w-12 bg-current opacity-60" />
+              </div>
+              <h1 className="font-display text-3xl sm:text-5xl font-semibold tracking-[0.16em] uppercase text-[#2d1f14] dark:text-[#f2e4c9]">
+                {t.title}
+              </h1>
+              <p className="font-scripture italic text-lg sm:text-xl text-[#664e32] dark:text-[#bda686] max-w-xl mx-auto">
+                {t.subtitle}
+              </p>
+            </div>
 
-          {/* Historial reciente y favoritos */}
-          <SavedVersesPanel
-            language={language}
-            favorites={favorites}
-            history={history}
-            onSelect={handleSelectSaved}
-            onRemoveFavorite={handleRemoveFavorite}
-            onClearHistory={handleClearHistory}
-          />
-        </div>
+            {!isLoading && (
+              <DailyVerseCard
+                language={language}
+                onSelectVerse={handleSelectDailyVerse}
+              />
+            )}
+
+            <SearchForm
+              onSearch={handleSearch}
+              isLoading={isLoading}
+              language={language}
+              activeVerse={verse}
+            />
+
+            {error && (
+              <div className="flex justify-center">
+                <ErrorMessage message={error} />
+              </div>
+            )}
+
+            <SavedVersesPanel
+              language={language}
+              favorites={favorites}
+              history={history}
+              onSelect={handleSelectSaved}
+              onRemoveFavorite={handleRemoveFavorite}
+              onClearHistory={handleClearHistory}
+            />
+          </div>
+        )}
       </main>
+
+      <LibraryDrawer
+        open={showLibrary}
+        language={language}
+        favorites={favorites}
+        history={history}
+        onClose={() => setShowLibrary(false)}
+        onSelect={handleSelectSaved}
+        onRemoveFavorite={handleRemoveFavorite}
+        onClearHistory={handleClearHistory}
+      />
     </div>
   );
 }

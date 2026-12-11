@@ -46,6 +46,16 @@ export interface Translations {
   sceneDownload: string;
   sceneError: string;
   sceneConfigError: string;
+  changePassage: string;
+  library: string;
+  tabPassage: string;
+  tabChapter: string;
+  tabCompare: string;
+  eraGuideTitle: string;
+  eraGuideSubtitle: string;
+  tabHistoryShort: string;
+  tabCultureShort: string;
+  tabPracticalShort: string;
   imageModalTitle: string;
   imageTheme: string;
   imageFormat: string;
@@ -160,6 +170,16 @@ export const translations: Record<BibleLanguage, Translations> = {
     sceneError: 'Could not generate the scene illustration. Please try again.',
     sceneConfigError:
       'To generate visual scenes, configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (free daily tier) in your server environment.',
+    changePassage: 'Choose passage',
+    library: 'Library',
+    tabPassage: 'Passage',
+    tabChapter: 'Full chapter',
+    tabCompare: 'Compare',
+    eraGuideTitle: 'Guide to This Era',
+    eraGuideSubtitle: 'Visual moment & clear explanation while you read or listen',
+    tabHistoryShort: 'History',
+    tabCultureShort: 'Culture',
+    tabPracticalShort: 'For today',
     imageModalTitle: 'Create shareable verse card',
     imageTheme: 'Style',
     imageFormat: 'Format',
@@ -275,6 +295,16 @@ export const translations: Record<BibleLanguage, Translations> = {
     sceneError: 'No se pudo generar la ilustración de la escena. Intenta nuevamente.',
     sceneConfigError:
       'Para generar escenas visuales, configura CLOUDFLARE_ACCOUNT_ID y CLOUDFLARE_API_TOKEN (capa gratuita diaria) en tu archivo .env del servidor.',
+    changePassage: 'Cambiar pasaje',
+    library: 'Biblioteca',
+    tabPassage: 'Pasaje',
+    tabChapter: 'Capítulo',
+    tabCompare: 'Comparar',
+    eraGuideTitle: 'Guía de esa Era',
+    eraGuideSubtitle: 'Escena visual y explicación clara mientras lees o escuchas',
+    tabHistoryShort: 'Historia',
+    tabCultureShort: 'Cultura',
+    tabPracticalShort: 'Para hoy',
     imageModalTitle: 'Crear imagen para compartir',
     imageTheme: 'Estilo',
     imageFormat: 'Formato',
@@ -390,6 +420,16 @@ export const translations: Record<BibleLanguage, Translations> = {
     sceneError: 'Não foi possível gerar a ilustração da cena. Tente novamente.',
     sceneConfigError:
       'Para gerar cenas visuais, configure CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN (plano gratuito diário) no servidor.',
+    changePassage: 'Trocar passagem',
+    library: 'Biblioteca',
+    tabPassage: 'Passagem',
+    tabChapter: 'Capítulo',
+    tabCompare: 'Comparar',
+    eraGuideTitle: 'Guia desta Era',
+    eraGuideSubtitle: 'Cena visual e explicação clara enquanto você lê ou ouve',
+    tabHistoryShort: 'História',
+    tabCultureShort: 'Cultura',
+    tabPracticalShort: 'Para hoje',
     imageModalTitle: 'Criar imagem para compartilhar',
     imageTheme: 'Estilo',
     imageFormat: 'Formato',
@@ -505,6 +545,16 @@ export const translations: Record<BibleLanguage, Translations> = {
     sceneError: 'تعذر إنشاء صورة المشهد. يرجى المحاولة مرة أخرى.',
     sceneConfigError:
       'لإنشاء مشاهد مرئية، أضف CLOUDFLARE_ACCOUNT_ID و CLOUDFLARE_API_TOKEN (الباقة المجانية اليومية) في إعدادات الخادم.',
+    changePassage: 'تغيير المقطع',
+    library: 'المكتبة',
+    tabPassage: 'المقطع',
+    tabChapter: 'الإصحاح',
+    tabCompare: 'مقارنة',
+    eraGuideTitle: 'دليل تلك الحقبة',
+    eraGuideSubtitle: 'مشهد بصري وشرح مبسط أثناء القراءة أو الاستماع',
+    tabHistoryShort: 'التاريخ',
+    tabCultureShort: 'الثقافة',
+    tabPracticalShort: 'لحياتك اليوم',
     imageModalTitle: 'إنشاء بطاقة صورة للمشاركة',
     imageTheme: 'النمط',
     imageFormat: 'المقاس',
@@ -620,6 +670,16 @@ export const translations: Record<BibleLanguage, Translations> = {
     sceneError: '无法生成该场景插画，请重试。',
     sceneConfigError:
       '如需生成场景插画，请在服务器 .env 中配置 CLOUDFLARE_ACCOUNT_ID 与 CLOUDFLARE_API_TOKEN（每日免费额度）。',
+    changePassage: '切换经文',
+    library: '经文库',
+    tabPassage: '经文',
+    tabChapter: '整章',
+    tabCompare: '对比',
+    eraGuideTitle: '时代背景导读',
+    eraGuideSubtitle: '边读边听，直观了解当时的场景与含义',
+    tabHistoryShort: '历史背景',
+    tabCultureShort: '当时文化',
+    tabPracticalShort: '今日应用',
     imageModalTitle: '制作可分享的经文卡片',
     imageTheme: '主题风格',
     imageFormat: '尺寸比例',

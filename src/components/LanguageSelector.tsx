@@ -21,7 +21,7 @@ export function LanguageSelector({ value, onChange }: LanguageSelectorProps) {
   return (
     <div className="relative inline-flex items-center">
       <Globe2
-        className="pointer-events-none absolute start-3 h-4 w-4 text-gray-500 dark:text-gray-400"
+        className="pointer-events-none absolute start-2.5 h-3.5 w-3.5 text-[#8c6734] dark:text-[#c7a978]"
         aria-hidden="true"
       />
       <select
@@ -29,7 +29,7 @@ export function LanguageSelector({ value, onChange }: LanguageSelectorProps) {
         aria-label={t.language}
         value={value}
         onChange={(e) => onChange(e.target.value as BibleLanguage)}
-        className="appearance-none bg-none cursor-pointer rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 ps-9 pe-8 py-2 text-sm font-medium shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
+        className="appearance-none bg-none cursor-pointer h-9 rounded-md border border-[#c7a978]/50 dark:border-[#d4a853]/30 bg-[#fbf5e8]/90 dark:bg-[#231912]/90 text-[#3c2a1a] dark:text-[#efe3cf] hover:border-[#b88835] dark:hover:border-[#d4a853]/70 ps-8 pe-7 py-1.5 leading-normal text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#b88835] transition-colors"
       >
         {(Object.entries(languages) as Array<[BibleLanguage, { name: string; shortName: string }]>).map(
           ([code, { name }]) => (
@@ -40,7 +40,7 @@ export function LanguageSelector({ value, onChange }: LanguageSelectorProps) {
         )}
       </select>
       <ChevronDown
-        className="pointer-events-none absolute end-2.5 h-4 w-4 text-gray-500 dark:text-gray-400"
+        className="pointer-events-none absolute end-2 h-3.5 w-3.5 text-[#8c6734] dark:text-[#c7a978]"
         aria-hidden="true"
       />
     </div>

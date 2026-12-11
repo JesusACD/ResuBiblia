@@ -16,6 +16,7 @@ body {
   flex: 1;
   display: flex;
   flex-direction: column;
+  font-feature-settings: "kern" 1, "liga" 1;
 }
 
 #root {
@@ -36,14 +37,160 @@ html.dark {
   select {
     appearance: none;
     -webkit-appearance: none;
-    @apply px-3 py-2 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100;
+    @apply px-3 py-2 bg-[#fbf5e8] dark:bg-[#201812] text-[#2a1f16] dark:text-[#efe3cf];
   }
 
   select::picker-icon {
     display: none;
   }
 
-  select option {
-    @apply bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100;
+  select option,
+  select optgroup {
+    @apply bg-[#fbf5e8] dark:bg-[#201812] text-[#2a1f16] dark:text-[#efe3cf];
   }
+}
+
+/* Escritorio de lectura cálido (madera / tela en modo día; estudio a la luz de las velas en modo noche) */
+.codex-desk {
+  background-color: #dfd3be;
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 248, 232, 0.72), transparent 62%),
+    radial-gradient(ellipse at 50% 100%, rgba(74, 52, 34, 0.28), transparent 72%);
+}
+
+html.dark .codex-desk {
+  background-color: #120d09;
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(184, 136, 53, 0.14), transparent 58%),
+    radial-gradient(ellipse at 50% 100%, rgba(0, 0, 0, 0.75), transparent 75%);
+}
+
+/* Cubierta de cuero repujado del libro sagrado */
+.codex-binding {
+  background: linear-gradient(145deg, #4b3120 0%, #321f14 52%, #24160e 100%);
+  box-shadow:
+    0 28px 65px -16px rgba(18, 10, 4, 0.58),
+    0 10px 24px -8px rgba(18, 10, 4, 0.42),
+    inset 0 1px 0 rgba(231, 201, 133, 0.35),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.65);
+}
+
+html.dark .codex-binding {
+  background: linear-gradient(145deg, #2d1e15 0%, #1d130d 55%, #120b07 100%);
+  box-shadow:
+    0 32px 75px -14px rgba(0, 0, 0, 0.85),
+    0 0 40px -10px rgba(212, 168, 83, 0.14),
+    inset 0 1px 0 rgba(212, 168, 83, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.85);
+}
+
+/* Bloque de hojas apiladas (grosor real del libro a izquierda y derecha) */
+.codex-pages-block {
+  position: relative;
+  background-color: #f8f0df;
+  box-shadow:
+    -4px 0 0 -1px #e8d8ba,
+    -8px 0 0 -2px #d9c5a0,
+    4px 0 0 -1px #e8d8ba,
+    8px 0 0 -2px #d9c5a0,
+    0 6px 20px rgba(25, 16, 8, 0.28);
+}
+
+html.dark .codex-pages-block {
+  background-color: #1c1611;
+  box-shadow:
+    -4px 0 0 -1px #271f18,
+    -8px 0 0 -2px #32271e,
+    4px 0 0 -1px #271f18,
+    8px 0 0 -2px #32271e,
+    0 10px 28px rgba(0, 0, 0, 0.7);
+}
+
+/* Página individual con textura de pergamino y curvatura sutil */
+.codex-page-left {
+  background-image:
+    linear-gradient(
+      to right,
+      rgba(130, 96, 52, 0.09) 0%,
+      rgba(255, 252, 244, 0.45) 14%,
+      rgba(255, 250, 240, 0.2) 82%,
+      rgba(78, 54, 30, 0.14) 97%,
+      rgba(45, 30, 16, 0.24) 100%
+    );
+}
+
+.codex-page-right {
+  background-image:
+    linear-gradient(
+      to right,
+      rgba(45, 30, 16, 0.24) 0%,
+      rgba(78, 54, 30, 0.13) 3%,
+      rgba(255, 250, 240, 0.22) 18%,
+      rgba(255, 252, 244, 0.45) 86%,
+      rgba(130, 96, 52, 0.09) 100%
+    );
+}
+
+html.dark .codex-page-left {
+  background-image:
+    linear-gradient(
+      to right,
+      rgba(0, 0, 0, 0.25) 0%,
+      rgba(48, 37, 27, 0.18) 14%,
+      rgba(28, 22, 17, 0.08) 84%,
+      rgba(0, 0, 0, 0.4) 97%,
+      rgba(0, 0, 0, 0.65) 100%
+    );
+}
+
+html.dark .codex-page-right {
+  background-image:
+    linear-gradient(
+      to right,
+      rgba(0, 0, 0, 0.65) 0%,
+      rgba(0, 0, 0, 0.38) 3%,
+      rgba(28, 22, 17, 0.08) 16%,
+      rgba(48, 37, 27, 0.18) 86%,
+      rgba(0, 0, 0, 0.25) 100%
+    );
+}
+
+/* Cinta marcapáginas carmesí con corte clásico en V */
+.codex-ribbon {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.38);
+}
+
+/* Letra capitular iluminada (estilo Biblia clásica) */
+.codex-dropcap::first-letter {
+  font-family: "Cinzel", Georgia, serif;
+  float: inline-start;
+  font-size: 3.4em;
+  line-height: 0.82;
+  padding-inline-end: 0.16em;
+  padding-top: 0.08em;
+  font-weight: 600;
+  color: #8b2626;
+}
+
+html.dark .codex-dropcap::first-letter {
+  color: #d4a853;
+}
+
+/* Scrollbar discreto tono pergamino */
+.codex-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.codex-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.codex-scroll::-webkit-scrollbar-thumb {
+  background: rgba(166, 130, 77, 0.35);
+  border-radius: 999px;
+}
+
+.codex-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(166, 130, 77, 0.6);
 }

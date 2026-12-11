@@ -100,22 +100,22 @@ export function VerseImageModal({ verse, language, onClose }: VerseImageModalPro
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0f0a06]/75 backdrop-blur-sm p-4 overflow-y-auto"
     >
-      <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden my-auto">
+      <div className="w-full max-w-2xl bg-[#fbf5e8] dark:bg-[#1c1510] rounded-xl shadow-2xl border border-[#c7a978]/70 dark:border-[#d4a853]/30 overflow-hidden my-auto">
         {/* Header */}
-        <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-[#d6c29f]/70 dark:border-[#d4a853]/20">
           <h3
             id="verse-image-modal-title"
-            className="text-base font-semibold text-slate-900 dark:text-white"
+            className="font-display text-sm font-semibold uppercase tracking-[0.14em] text-[#291e14] dark:text-[#e7c985]"
           >
-            {t.imageModalTitle}
+            ✦ {t.imageModalTitle}
           </h3>
           <button
             type="button"
             onClick={onClose}
             aria-label={t.close}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded text-[#7a6040] dark:text-[#b5966a] hover:text-[#291e14] dark:hover:text-[#f2e6d0] transition-colors"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -124,7 +124,7 @@ export function VerseImageModal({ verse, language, onClose }: VerseImageModalPro
         {/* Body */}
         <div className="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
           {/* Canvas preview */}
-          <div className="md:col-span-7 flex items-center justify-center bg-slate-100 dark:bg-slate-950/70 rounded-xl p-4 border border-slate-200/70 dark:border-slate-800">
+          <div className="md:col-span-7 flex items-center justify-center bg-[#efe3cb]/80 dark:bg-[#120d09] rounded-lg p-4 border border-[#d4bf99]/70 dark:border-[#d4a853]/20">
             <canvas
               ref={canvasRef}
               className={`rounded-lg shadow-lg max-w-full ${
@@ -204,7 +204,7 @@ export function VerseImageModal({ verse, language, onClose }: VerseImageModalPro
               <button
                 type="button"
                 onClick={handleDownload}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 shadow-sm transition-colors"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md font-display text-xs font-semibold uppercase tracking-[0.12em] text-[#fbf5e8] bg-gradient-to-b from-[#8b2626] to-[#6b1b1b] hover:from-[#9c2d2d] hover:to-[#7a2020] dark:from-[#c49642] dark:to-[#9b7128] dark:text-[#19110a] dark:hover:from-[#d4a853] shadow-sm transition-colors"
               >
                 <Download className="w-4 h-4" aria-hidden="true" />
                 <span>{t.downloadPng}</span>
