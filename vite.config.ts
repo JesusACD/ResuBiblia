@@ -9,6 +9,7 @@ import {
   isValidLanguage,
 } from './server/bibleHandlers';
 import { synthesizeSpeech } from './server/ttsHandler';
+import { transcribeAudio } from './server/transcribeHandler';
 import { generateVerseScene, isValidSceneScope } from './server/visualizeHandler';
 import { isValidSceneStyle } from './src/data/sceneStyles';
 
@@ -138,6 +139,43 @@ function apiDevMiddleware(env: Record<string, string>): Plugin {
         }
 
         sendJson(res, result.status, { error: result.error });
+        return;
+      }
+
+      if (parsedUrl.pathname === '/api/transcribe') {
+        if (req.method !== 'POST') {
+          sendJson(res, 405, { error: 'Method not allowed' });
+          return;
+        }
+
+        let body: Record<string, unknown>;
+        try {
+          const raw = await readRequestBody(req);
+          body = JSON.parse(raw) as Record<string, unknown>;
+        } catch {
+          sendJson(res, 400, { error: 'Invalid JSON body', code: 'BAD_REQUEST' });
+          return;
+        }
+
+        if (!isValidLanguage(body.language)) {
+          sendJson(res, 400, { error: 'Unsupported language', code: 'BAD_REQUEST' });
+          return;
+        }
+
+        const result = await transcribeAudio({
+          audioBase64: String(body.audioBase64 ?? ''),
+          mimeType: typeof body.mimeType === 'string' ? body.mimeType : undefined,
+          language: body.language,
+          apiKey: env.GROQ_API_KEY || env.VITE_GROQ_API_KEY,
+        });
+
+        sendJson(
+          res,
+          result.status,
+          result.status === 200
+            ? result.data
+            : { error: result.error, code: result.code }
+        );
         return;
       }
 

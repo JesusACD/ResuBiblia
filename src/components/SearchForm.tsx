@@ -7,8 +7,13 @@ import { featuredVerses } from '../data/featuredVerses';
 import { LifeTopic, searchLifeTopics, TopicPassage } from '../data/lifeTopics';
 import { translations } from '../data/translations';
 import { BibleLanguage, SearchFormData } from '../types/bible';
-import { parseBibleReference } from '../utils/parseReference';
+import {
+  cleanSpokenCommandPrefix,
+  parseSpokenBibleReference,
+} from '../utils/spokenReference';
 import { formatVerseRefRange } from '../utils/storage';
+import { getVoiceErrorMessage, useVoiceSearch } from '../hooks/useVoiceSearch';
+import { VoiceSearchButton } from './VoiceSearchButton';
 
 const MAX_VERSE_RANGE = 20;
 
@@ -76,36 +81,57 @@ export function SearchForm({
     }
   };
 
-  const handleQuickSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const parsed = parseBibleReference(quickQuery);
-    if (!parsed) {
-      const topicHits = searchLifeTopics(quickQuery, language);
-      if (quickQuery.trim() && topicHits.length > 0) {
-        setQuickError(null);
-        setMatchedTopics(topicHits.slice(0, 2));
+  const executeQuickLookup = React.useCallback(
+    (rawText: string) => {
+      const parsed = parseSpokenBibleReference(rawText);
+      if (!parsed) {
+        const cleanedTopicQuery = cleanSpokenCommandPrefix(rawText);
+        const topicHits = searchLifeTopics(cleanedTopicQuery || rawText, language);
+        if (rawText.trim() && topicHits.length > 0) {
+          setQuickError(null);
+          setMatchedTopics(topicHits.slice(0, 2));
+          return;
+        }
+        setMatchedTopics([]);
+        setQuickError(t.quickSearchError);
         return;
       }
-      setMatchedTopics([]);
-      setQuickError(t.quickSearchError);
-      return;
-    }
 
-    setMatchedTopics([]);
-    setQuickError(null);
-    setValidationError(null);
-    setBookId(parsed.bookId);
-    setChapterInput(String(parsed.chapter));
-    setVerseInput(String(parsed.verse));
-    setEndVerseInput(parsed.endVerse ? String(parsed.endVerse) : '');
-    onSearch({
-      bookId: parsed.bookId,
-      chapter: parsed.chapter,
-      verse: parsed.verse,
-      endVerse: parsed.endVerse,
-      language,
-      translationId,
-    });
+      setMatchedTopics([]);
+      setQuickError(null);
+      setValidationError(null);
+      setBookId(parsed.bookId);
+      setChapterInput(String(parsed.chapter));
+      setVerseInput(String(parsed.verse));
+      setEndVerseInput(parsed.endVerse ? String(parsed.endVerse) : '');
+      onSearch({
+        bookId: parsed.bookId,
+        chapter: parsed.chapter,
+        verse: parsed.verse,
+        endVerse: parsed.endVerse,
+        language,
+        translationId,
+      });
+    },
+    [language, onSearch, t.quickSearchError, translationId]
+  );
+
+  const voice = useVoiceSearch({
+    language,
+    onInterim: (transcript) => {
+      setQuickQuery(transcript);
+      if (quickError) setQuickError(null);
+    },
+    onFinal: (transcript) => {
+      setQuickQuery(transcript);
+      executeQuickLookup(transcript);
+    },
+  });
+
+  const handleQuickSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    voice.clearError();
+    executeQuickLookup(quickQuery);
   };
 
   const handleSelectTopicSuggestion = (passage: TopicPassage) => {
@@ -213,23 +239,57 @@ export function SearchForm({
             onChange={(e) => {
               setQuickQuery(e.target.value);
               if (quickError) setQuickError(null);
+              if (voice.error) voice.clearError();
               if (matchedTopics.length > 0) setMatchedTopics([]);
             }}
-            placeholder={t.quickSearchPlaceholder}
-            className="block w-full h-11 rounded-md border-[#c7a978]/70 dark:border-[#d4a853]/30 bg-[#fffdf7] dark:bg-[#15100c] text-[#2a1f16] dark:text-[#f2e6d0] placeholder:text-[#967e5c] dark:placeholder:text-[#7f6a4f] ps-10 pe-12 font-scripture text-base shadow-inner focus:border-[#b88835] focus:ring-[#b88835]"
+            placeholder={
+              voice.isTranscribing
+                ? t.voiceTranscribing
+                : voice.isListening
+                  ? t.voiceListening
+                  : t.quickSearchPlaceholder
+            }
+            className={`block w-full h-11 rounded-md border-[#c7a978]/70 dark:border-[#d4a853]/30 bg-[#fffdf7] dark:bg-[#15100c] text-[#2a1f16] dark:text-[#f2e6d0] placeholder:text-[#967e5c] dark:placeholder:text-[#7f6a4f] ps-10 ${
+              voice.isSupported ? 'pe-[5.25rem]' : 'pe-12'
+            } font-scripture text-base shadow-inner focus:border-[#b88835] focus:ring-[#b88835] ${
+              voice.isListening ? 'ring-1 ring-[#8b2626] dark:ring-[#d4a853]' : ''
+            }`}
           />
-          <button
-            type="submit"
-            disabled={isLoading || !quickQuery.trim()}
-            aria-label={t.search}
-            className="absolute end-1.5 inline-flex items-center justify-center h-8 w-8 rounded text-[#fbf5e8] bg-[#8b2626] hover:bg-[#6e1c1c] dark:bg-[#b88835] dark:text-[#19110a] dark:hover:bg-[#d4a853] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
-          >
-            <ArrowRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
-          </button>
+          <div className="absolute end-1.5 inline-flex items-center gap-1">
+            <VoiceSearchButton
+              language={language}
+              isSupported={voice.isSupported}
+              isListening={voice.isListening}
+              isTranscribing={voice.isTranscribing}
+              disabled={isLoading}
+              onClick={voice.toggleListening}
+            />
+            <button
+              type="submit"
+              disabled={isLoading || !quickQuery.trim()}
+              aria-label={t.search}
+              className="inline-flex items-center justify-center h-8 w-8 rounded text-[#fbf5e8] bg-[#8b2626] hover:bg-[#6e1c1c] dark:bg-[#b88835] dark:text-[#19110a] dark:hover:bg-[#d4a853] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+            >
+              <ArrowRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
+            </button>
+          </div>
         </div>
-        {quickError && (
+        {voice.isListening && (
+          <div className="flex items-center gap-2 text-xs text-[#6d5230] dark:text-[#c7a978]">
+            <div className="h-1.5 w-20 rounded-full bg-[#d4bf99]/60 dark:bg-[#2a2017] overflow-hidden shrink-0">
+              <div
+                className="h-full bg-[#8b2626] dark:bg-[#d4a853] transition-[width] duration-75"
+                style={{ width: `${Math.max(6, Math.round(voice.audioLevel * 100))}%` }}
+              />
+            </div>
+            <span className="truncate font-scripture italic">
+              {voice.deviceLabel ? `${t.voiceListening} (${voice.deviceLabel})` : t.voiceListening}
+            </span>
+          </div>
+        )}
+        {(quickError || voice.error) && (
           <p role="alert" className="text-xs text-[#8b2626] dark:text-[#e07a6d]">
-            {quickError}
+            {getVoiceErrorMessage(voice.error, language, voice.deviceLabel) ?? quickError}
           </p>
         )}
         {matchedTopics.length > 0 && (

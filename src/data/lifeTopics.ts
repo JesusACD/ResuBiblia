@@ -1200,6 +1200,44 @@ export function normalizeTopicQuery(input: string): string {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
+const TOPIC_STOP_WORDS = new Set([
+  'de',
+  'del',
+  'la',
+  'las',
+  'el',
+  'los',
+  'un',
+  'una',
+  'unos',
+  'unas',
+  'en',
+  'con',
+  'por',
+  'para',
+  'que',
+  'como',
+  'sobre',
+  'tengo',
+  'necesito',
+  'quiero',
+  'the',
+  'and',
+  'for',
+  'with',
+  'about',
+  'from',
+  'that',
+  'this',
+  'have',
+  'need',
+  'dos',
+  'das',
+  'com',
+  'uma',
+  'tenho',
+]);
+
 export function searchLifeTopics(
   query: string,
   language: BibleLanguage
@@ -1209,9 +1247,14 @@ export function searchLifeTopics(
     return LIFE_TOPICS;
   }
 
-  const tokens = normalized.split(/\s+/).filter(Boolean);
+  const rawTokens = normalized.split(/\s+/).filter(Boolean);
+  const tokens = rawTokens.filter(
+    (token) =>
+      !TOPIC_STOP_WORDS.has(token) &&
+      (token.length >= 3 || token === 'fe' || /[^\x20-\x7F]/.test(token))
+  );
   if (tokens.length === 0) {
-    return LIFE_TOPICS;
+    return [];
   }
 
   const scored: Array<{ topic: LifeTopic; score: number }> = [];
@@ -1225,7 +1268,7 @@ export function searchLifeTopics(
       .join(' ');
 
     let score = 0;
-    let allTokensMatched = true;
+    let matchedCount = 0;
 
     for (const token of tokens) {
       let tokenScore = 0;
@@ -1234,21 +1277,25 @@ export function searchLifeTopics(
         tokenScore = 100;
       } else if (titleNorm.includes(token)) {
         tokenScore = 70;
-      } else if (keywordsNorm.some((kw) => kw.includes(token) || token.includes(kw) && kw.length >= 3)) {
+      } else if (
+        keywordsNorm.some(
+          (kw) => kw.includes(token) || (token.includes(kw) && kw.length >= 4)
+        )
+      ) {
         tokenScore = 55;
       } else if (subtitleNorm.includes(token)) {
-        tokenScore = 35;
-      } else if (whyNorm.includes(token)) {
-        tokenScore = 20;
+        tokenScore = 30;
+      } else if (token.length >= 4 && whyNorm.includes(token)) {
+        tokenScore = 15;
       }
 
-      if (tokenScore === 0) {
-        allTokensMatched = false;
+      if (tokenScore > 0) {
+        matchedCount += 1;
       }
       score += tokenScore;
     }
 
-    if (score > 0 && (allTokensMatched || score >= 55)) {
+    if (score > 0 && (matchedCount === tokens.length || score >= 55)) {
       scored.push({ topic, score });
     }
   }

@@ -10,9 +10,14 @@ import {
 } from 'lucide-react';
 import { BibleLanguage, BibleVerse, SearchFormData } from '../types/bible';
 import { translations } from '../data/translations';
-import { parseBibleReference } from '../utils/parseReference';
+import {
+  cleanSpokenCommandPrefix,
+  parseSpokenBibleReference,
+} from '../utils/spokenReference';
 import { getDefaultBibleVersion } from '../data/bibleVersions';
 import { searchLifeTopics, TopicPassage } from '../data/lifeTopics';
+import { getVoiceErrorMessage, useVoiceSearch } from '../hooks/useVoiceSearch';
+import { VoiceSearchButton } from './VoiceSearchButton';
 import { ThemeToggle } from './ThemeToggle';
 import { LanguageSelector } from './LanguageSelector';
 import { SearchForm } from './SearchForm';
@@ -54,34 +59,54 @@ export function TopBar({
     return () => window.removeEventListener('keydown', handleKey);
   }, []);
 
-  const handleInlineSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const parsed = parseBibleReference(quickQuery);
-    if (!parsed) {
-      // If user typed a topic/emotion (e.g. "ansiedad", "perdón"), open Topic Guide directly
-      const topicMatches = searchLifeTopics(quickQuery, language);
-      if (quickQuery.trim() && topicMatches.length > 0) {
-        setQuickError(false);
-        setTopicInitialQuery(quickQuery.trim());
-        setPickerTab('topic');
-        setShowPickerPopover(true);
-        setQuickQuery('');
+  const executeInlineLookup = React.useCallback(
+    (rawText: string) => {
+      const parsed = parseSpokenBibleReference(rawText);
+      if (!parsed) {
+        const cleanedTopic = cleanSpokenCommandPrefix(rawText);
+        const topicMatches = searchLifeTopics(cleanedTopic || rawText, language);
+        if (rawText.trim() && topicMatches.length > 0) {
+          setQuickError(false);
+          setTopicInitialQuery((cleanedTopic || rawText).trim());
+          setPickerTab('topic');
+          setShowPickerPopover(true);
+          setQuickQuery('');
+          return;
+        }
+        setQuickError(true);
         return;
       }
-      setQuickError(true);
-      return;
-    }
 
-    setQuickError(false);
-    setQuickQuery('');
-    onSearch({
-      bookId: parsed.bookId,
-      chapter: parsed.chapter,
-      verse: parsed.verse,
-      endVerse: parsed.endVerse,
-      language,
-      translationId: activeVerse?.translationId ?? getDefaultBibleVersion(language).id,
-    });
+      setQuickError(false);
+      setQuickQuery('');
+      onSearch({
+        bookId: parsed.bookId,
+        chapter: parsed.chapter,
+        verse: parsed.verse,
+        endVerse: parsed.endVerse,
+        language,
+        translationId: activeVerse?.translationId ?? getDefaultBibleVersion(language).id,
+      });
+    },
+    [activeVerse?.translationId, language, onSearch]
+  );
+
+  const voice = useVoiceSearch({
+    language,
+    onInterim: (transcript) => {
+      setQuickQuery(transcript);
+      if (quickError) setQuickError(false);
+    },
+    onFinal: (transcript) => {
+      setQuickQuery(transcript);
+      executeInlineLookup(transcript);
+    },
+  });
+
+  const handleInlineSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    voice.clearError();
+    executeInlineLookup(quickQuery);
   };
 
   const handlePopoverSearch = (data: SearchFormData) => {
@@ -136,23 +161,66 @@ export function TopBar({
                   onChange={(e) => {
                     setQuickQuery(e.target.value);
                     if (quickError) setQuickError(false);
+                    if (voice.error) voice.clearError();
                   }}
                   aria-label={t.quickSearchLabel}
-                  placeholder={t.quickSearchPlaceholder}
-                  className={`block w-full h-9 rounded-md bg-[#fbf5e8]/90 dark:bg-[#221912]/90 text-[#2a1f16] dark:text-[#efe3cf] placeholder:text-[#8d7453] dark:placeholder:text-[#846e55] ps-9 pe-9 text-xs sm:text-sm font-scripture transition-colors ${
-                    quickError
+                  placeholder={
+                    voice.isTranscribing
+                      ? t.voiceTranscribing
+                      : voice.isListening
+                        ? t.voiceListening
+                        : t.quickSearchPlaceholder
+                  }
+                  className={`block w-full h-9 rounded-md bg-[#fbf5e8]/90 dark:bg-[#221912]/90 text-[#2a1f16] dark:text-[#efe3cf] placeholder:text-[#8d7453] dark:placeholder:text-[#846e55] ps-9 ${
+                    voice.isSupported ? 'pe-[4.25rem]' : 'pe-9'
+                  } text-xs sm:text-sm font-scripture transition-colors ${
+                    quickError || voice.error
                       ? 'border-[#a6362e] focus:border-[#8b2626] focus:ring-[#a6362e]'
-                      : 'border-[#c7a978]/60 dark:border-[#d4a853]/25 focus:border-[#b88835] focus:ring-[#b88835]'
+                      : voice.isListening
+                        ? 'border-[#8b2626] dark:border-[#d4a853] ring-1 ring-[#8b2626]/40 dark:ring-[#d4a853]/40'
+                        : 'border-[#c7a978]/60 dark:border-[#d4a853]/25 focus:border-[#b88835] focus:ring-[#b88835]'
                   }`}
                 />
-                <button
-                  type="submit"
-                  disabled={isLoading || !quickQuery.trim()}
-                  aria-label={t.search}
-                  className="absolute end-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center h-7 w-7 rounded text-[#fbf5e8] bg-[#8b2626] hover:bg-[#6e1c1c] dark:bg-[#b88835] dark:text-[#1a120b] dark:hover:bg-[#d4a853] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                >
-                  <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" aria-hidden="true" />
-                </button>
+                <div className="absolute end-1 top-1/2 -translate-y-1/2 inline-flex items-center gap-0.5">
+                  <VoiceSearchButton
+                    language={language}
+                    isSupported={voice.isSupported}
+                    isListening={voice.isListening}
+                    isTranscribing={voice.isTranscribing}
+                    disabled={isLoading}
+                    onClick={voice.toggleListening}
+                    size="sm"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isLoading || !quickQuery.trim()}
+                    aria-label={t.search}
+                    className="inline-flex items-center justify-center h-7 w-7 rounded text-[#fbf5e8] bg-[#8b2626] hover:bg-[#6e1c1c] dark:bg-[#b88835] dark:text-[#1a120b] dark:hover:bg-[#d4a853] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" aria-hidden="true" />
+                  </button>
+                </div>
+                {voice.isListening && (
+                  <div className="absolute top-full mt-1 start-0 z-50 flex items-center gap-2 px-2.5 py-1.5 rounded text-[11px] bg-[#fbf5e8] dark:bg-[#1e1711] border border-[#c7a978]/70 dark:border-[#d4a853]/35 text-[#5c4529] dark:text-[#d9c7a8] shadow-md max-w-sm">
+                    <div className="h-1.5 w-16 rounded-full bg-[#d4bf99]/60 dark:bg-[#2a2017] overflow-hidden shrink-0">
+                      <div
+                        className="h-full bg-[#8b2626] dark:bg-[#d4a853] transition-[width] duration-75"
+                        style={{ width: `${Math.max(6, Math.round(voice.audioLevel * 100))}%` }}
+                      />
+                    </div>
+                    <span className="truncate font-scripture italic">
+                      {voice.deviceLabel ?? t.voiceListening}
+                    </span>
+                  </div>
+                )}
+                {voice.error && (
+                  <p
+                    role="alert"
+                    className="absolute top-full mt-1 start-0 z-50 px-2.5 py-1.5 rounded text-[11px] bg-[#fbf1ec] dark:bg-[#2a1714] border border-[#a6362e]/40 text-[#8b2626] dark:text-[#ebb3a7] shadow-md max-w-md"
+                  >
+                    {getVoiceErrorMessage(voice.error, language, voice.deviceLabel)}
+                  </p>
+                )}
               </form>
 
               <button

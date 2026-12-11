@@ -26,6 +26,9 @@ import {
   TopicPassage,
 } from '../data/lifeTopics';
 import { formatVerseRefRange } from '../utils/storage';
+import { cleanSpokenCommandPrefix } from '../utils/spokenReference';
+import { getVoiceErrorMessage, useVoiceSearch } from '../hooks/useVoiceSearch';
+import { VoiceSearchButton } from './VoiceSearchButton';
 
 interface TopicExplorerPanelProps {
   language: BibleLanguage;
@@ -80,6 +83,12 @@ export function TopicExplorerPanel({
     [query, language]
   );
 
+  const voice = useVoiceSearch({
+    language,
+    onInterim: (transcript) => setQuery(cleanSpokenCommandPrefix(transcript)),
+    onFinal: (transcript) => setQuery(cleanSpokenCommandPrefix(transcript)),
+  });
+
   React.useEffect(() => {
     if (initialQuery) {
       setQuery(initialQuery);
@@ -112,28 +121,72 @@ export function TopicExplorerPanel({
       </div>
 
       {/* Buscador instantáneo por tema o emoción */}
-      <div className="relative flex items-center">
-        <Search
-          className="pointer-events-none absolute start-3.5 h-4 w-4 text-[#8c6734] dark:text-[#b5966a]"
-          aria-hidden="true"
-        />
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          aria-label={t.topicsTitle}
-          placeholder={t.topicsSearchPlaceholder}
-          className="block w-full h-10 rounded-md border-[#c7a978]/70 dark:border-[#d4a853]/30 bg-[#fffdf7] dark:bg-[#15100c] text-[#2a1f16] dark:text-[#f2e6d0] placeholder:text-[#967e5c] dark:placeholder:text-[#7f6a4f] ps-10 pe-9 font-scripture text-sm sm:text-base shadow-inner focus:border-[#b88835] focus:ring-[#b88835]"
-        />
-        {query && (
-          <button
-            type="button"
-            onClick={() => setQuery('')}
-            aria-label={t.close}
-            className="absolute end-2.5 p-1 rounded text-[#8c6734] hover:text-[#8b2626] dark:text-[#b5966a] dark:hover:text-[#e7c985] transition-colors"
-          >
-            <X className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
+      <div className="space-y-1.5">
+        <div className="relative flex items-center">
+          <Search
+            className="pointer-events-none absolute start-3.5 h-4 w-4 text-[#8c6734] dark:text-[#b5966a]"
+            aria-hidden="true"
+          />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              if (voice.error) voice.clearError();
+            }}
+            aria-label={t.topicsTitle}
+            placeholder={
+              voice.isTranscribing
+                ? t.voiceTranscribing
+                : voice.isListening
+                  ? t.voiceListening
+                  : t.topicsSearchPlaceholder
+            }
+            className={`block w-full h-10 rounded-md border-[#c7a978]/70 dark:border-[#d4a853]/30 bg-[#fffdf7] dark:bg-[#15100c] text-[#2a1f16] dark:text-[#f2e6d0] placeholder:text-[#967e5c] dark:placeholder:text-[#7f6a4f] ps-10 ${
+              voice.isSupported ? 'pe-[4.5rem]' : 'pe-9'
+            } font-scripture text-sm sm:text-base shadow-inner focus:border-[#b88835] focus:ring-[#b88835] ${
+              voice.isListening ? 'ring-1 ring-[#8b2626] dark:ring-[#d4a853]' : ''
+            }`}
+          />
+          <div className="absolute end-1.5 inline-flex items-center gap-0.5">
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label={t.close}
+                className="p-1 rounded text-[#8c6734] hover:text-[#8b2626] dark:text-[#b5966a] dark:hover:text-[#e7c985] transition-colors"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            )}
+            <VoiceSearchButton
+              language={language}
+              isSupported={voice.isSupported}
+              isListening={voice.isListening}
+              isTranscribing={voice.isTranscribing}
+              disabled={isLoading}
+              onClick={voice.toggleListening}
+              size="sm"
+            />
+          </div>
+        </div>
+        {voice.isListening && (
+          <div className="flex items-center gap-2 text-xs text-[#6d5230] dark:text-[#c7a978]">
+            <div className="h-1.5 w-20 rounded-full bg-[#d4bf99]/60 dark:bg-[#2a2017] overflow-hidden shrink-0">
+              <div
+                className="h-full bg-[#8b2626] dark:bg-[#d4a853] transition-[width] duration-75"
+                style={{ width: `${Math.max(6, Math.round(voice.audioLevel * 100))}%` }}
+              />
+            </div>
+            <span className="truncate font-scripture italic">
+              {voice.deviceLabel ? `${t.voiceListening} (${voice.deviceLabel})` : t.voiceListening}
+            </span>
+          </div>
+        )}
+        {voice.error && (
+          <p role="alert" className="text-xs text-[#8b2626] dark:text-[#e07a6d]">
+            {getVoiceErrorMessage(voice.error, language, voice.deviceLabel)}
+          </p>
         )}
       </div>
 

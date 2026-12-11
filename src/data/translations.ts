@@ -153,6 +153,15 @@ export interface Translations {
   topicsTabReference: string;
   topicsTabTopic: string;
   topicsInlineHeader: string;
+  voiceSearchStart: string;
+  voiceSearchStop: string;
+  voiceListening: string;
+  voiceTranscribing: string;
+  voiceErrorPermission: string;
+  voiceErrorNoSpeech: string;
+  voiceErrorSilentMic: string;
+  voiceErrorSilentMicWithDevice: string;
+  voiceErrorGeneric: string;
 }
 
 export const translations: Record<BibleLanguage, Translations> = {
@@ -315,6 +324,17 @@ export const translations: Record<BibleLanguage, Translations> = {
     topicsTabReference: 'By citation',
     topicsTabTopic: 'By topic',
     topicsInlineHeader: 'Matching life topics',
+    voiceSearchStart: 'Search by voice',
+    voiceSearchStop: 'Stop listening',
+    voiceListening: 'Listening... say a verse or life topic',
+    voiceTranscribing: 'Understanding your voice...',
+    voiceErrorPermission: 'Please allow microphone access in your browser to use voice search.',
+    voiceErrorNoSpeech: 'No speech detected. Tap the microphone and try again.',
+    voiceErrorSilentMic:
+      'Your microphone sent zero audio signal. Check that it is not muted or select the right microphone in browser/system settings.',
+    voiceErrorSilentMicWithDevice:
+      'The active microphone ("{device}") sent no audio signal. Check if it is muted or switch microphone in browser/Windows settings.',
+    voiceErrorGeneric: 'Could not start voice recognition. Please try again.',
   },
   es: {
     title: 'ResuBiblia',
@@ -475,6 +495,17 @@ export const translations: Record<BibleLanguage, Translations> = {
     topicsTabReference: 'Por cita',
     topicsTabTopic: 'Por tema',
     topicsInlineHeader: 'Temas relacionados',
+    voiceSearchStart: 'Buscar por voz',
+    voiceSearchStop: 'Detener micrófono',
+    voiceListening: 'Escuchando... di una cita o cómo te sientes',
+    voiceTranscribing: 'Entendiendo tu voz...',
+    voiceErrorPermission: 'Permite el acceso al micrófono en tu navegador para buscar por voz.',
+    voiceErrorNoSpeech: 'No se detectó voz. Pulsa el micrófono e intenta hablar de nuevo.',
+    voiceErrorSilentMic:
+      'Tu micrófono no envió señal de audio. Revisa que no esté silenciado o elige otro micrófono en los ajustes del navegador/Windows.',
+    voiceErrorSilentMicWithDevice:
+      'El micrófono activo («{device}») no envió señal de audio. Revisa si está silenciado o cámbialo en los ajustes de micrófono del navegador/Windows.',
+    voiceErrorGeneric: 'No se pudo iniciar el reconocimiento de voz. Intenta nuevamente.',
   },
   pt: {
     title: 'ResuBiblia',
@@ -635,6 +666,17 @@ export const translations: Record<BibleLanguage, Translations> = {
     topicsTabReference: 'Por citação',
     topicsTabTopic: 'Por tema',
     topicsInlineHeader: 'Temas relacionados',
+    voiceSearchStart: 'Buscar por voz',
+    voiceSearchStop: 'Parar microfone',
+    voiceListening: 'Ouvindo... diga uma passagem ou tema',
+    voiceTranscribing: 'Entendendo sua voz...',
+    voiceErrorPermission: 'Permita o acesso ao microfone no navegador para buscar por voz.',
+    voiceErrorNoSpeech: 'Nenhuma voz detectada. Toque no microfone e tente novamente.',
+    voiceErrorSilentMic:
+      'Seu microfone não enviou sinal de áudio. Verifique se está mudo ou escolha outro microfone no navegador/sistema.',
+    voiceErrorSilentMicWithDevice:
+      'O microfone ativo ("{device}") não enviou sinal de áudio. Verifique se está mudo ou troque de microfone no navegador/sistema.',
+    voiceErrorGeneric: 'Não foi possível iniciar o reconhecimento de voz. Tente novamente.',
   },
   ar: {
     title: 'ريسوبيبليا',
@@ -795,6 +837,17 @@ export const translations: Record<BibleLanguage, Translations> = {
     topicsTabReference: 'بالمرجع',
     topicsTabTopic: 'بالموضوع',
     topicsInlineHeader: 'مواضيع ذات صلة',
+    voiceSearchStart: 'البحث بالصوت',
+    voiceSearchStop: 'إيقاف الاستماع',
+    voiceListening: 'جاري الاستماع... اذكر آية أو موضوعاً',
+    voiceTranscribing: 'جاري فهم صوتك...',
+    voiceErrorPermission: 'يرجى السماح بالوصول إلى الميكروفون لاستخدام البحث الصوتي.',
+    voiceErrorNoSpeech: 'لم يُسمع صوت. اضغط على الميكروفون وحاول مرة أخرى.',
+    voiceErrorSilentMic:
+      'لم يُرسل الميكروفون أي إشارة صوتية. تأكد من عدم كتمه أو اختر الميكروفون الصحيح في الإعدادات.',
+    voiceErrorSilentMicWithDevice:
+      'الميكروفون النشط ("{device}") لم يرسل إشارة صوتية. تأكد من عدم كتمه أو غيّر الميكروفون من الإعدادات.',
+    voiceErrorGeneric: 'تعذر بدء التعرف على الصوت. حاول مرة أخرى.',
   },
   zh: {
     title: 'ResuBiblia',
@@ -955,5 +1008,15 @@ export const translations: Record<BibleLanguage, Translations> = {
     topicsTabReference: '按经文',
     topicsTabTopic: '按主题',
     topicsInlineHeader: '相关主题经文',
+    voiceSearchStart: '语音搜索',
+    voiceSearchStop: '停止语音',
+    voiceListening: '正在聆听……请说出经文或主题',
+    voiceTranscribing: '正在识别语音……',
+    voiceErrorPermission: '请在浏览器中允许麦克风权限以使用语音搜索。',
+    voiceErrorNoSpeech: '未检测到语音，请点击麦克风重试。',
+    voiceErrorSilentMic: '麦克风未输入任何音频信号，请检查是否静音或在浏览器/系统设置中切换麦克风。',
+    voiceErrorSilentMicWithDevice:
+      '当前麦克风（“{device}”）未输入音频信号，请检查是否静音或在浏览器/系统设置中切换麦克风。',
+    voiceErrorGeneric: '无法启动语音识别，请稍后再试。',
   },
 };

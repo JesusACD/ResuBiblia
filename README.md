@@ -25,11 +25,14 @@ _Un códice bíblico digital inmersivo para leer, escuchar, visualizar y compren
 - **Dos atmósferas de lectura:** modo **Pergamino de día** (papel cálido y tinta sepia/carmesí) y **Noche a la luz de vela** (pergamino oscuro con acentos dorados), persistente en `localStorage`.
 - **Controles de comodidad:** ajuste de tamaño de letra (`A- / A+`) y navegación directa hoja a hoja (`Anterior` / `Siguiente`).
 
-### 🔍 Lectura, Búsqueda y Comparación
+### 🔍 Lectura, Búsqueda, Voz y Estudio Personal
 - **Búsqueda rápida por cita y rangos:** reconoce referencias naturales en 5 idiomas como `Juan 3:16`, `Salmos 23:1-4` o `Rom 8:28` (rangos de hasta 20 versículos).
-- **Lectura de capítulo completo:** pestaña integrada para leer el capítulo entero y saltar a cualquier versículo con un clic.
+- **Búsqueda por voz universal (Groq Whisper):** pulsa el icono de micrófono en cualquier buscador y di una cita natural (*"Juan capítulo tres versículo dieciséis"*, *"Salmos veintitrés del uno al cuatro"*) o un tema (*"tengo ansiedad"*, *"perdón"*). Funciona en Brave, Chrome, Firefox, Edge y Safari mediante `MediaRecorder` + `/api/transcribe` (`whisper-large-v3-turbo`), con medidor de volumen en vivo y detección automática de silencio.
+- **Búsqueda por tema o situación de vida (sin saber la cita):** 12 temas curados con 48 pasajes en 5 idiomas (*Ansiedad y paz*, *Miedo y protección*, *Perdón y culpa*, *Fortaleza*, *Sabiduría*, *Esperanza*, *Amor y familia*, entre otros) con 0 consumo de tokens.
+- **Subrayado con tintas clásicas y Notas al margen:** marca versículos con 4 tintas de manuscrito (*Oro antiguo*, *Carmesí*, *Oliva*, *Zafiro*), escribe notas personales al margen visibles también al recorrer el capítulo completo y guarda/restaura respaldos en formato `.json` desde la pestaña **Notas** de la Biblioteca.
+- **Lectura de capítulo completo sincronizada:** pestaña integrada con scroll compacto y controles fijos (`sticky`), sincronizando el versículo seleccionado o en reproducción continua con la **Guía de esa Era**.
 - **Comparación paralela de versiones:** contrasta el mismo pasaje entre distintas traducciones del mismo idioma o entre idiomas diferentes (con soporte RTL automático para árabe).
-- **Versículo del día, Biblioteca y compartir:** versículo diario en portada, cajón deslizable de **Favoritos** e **Historial reciente**, enlaces compartibles por URL y generador de **tarjetas PNG compartibles** en formato Cuadrado (`1:1`) e Historia (`9:16`).
+- **Versículo del día, Biblioteca y compartir:** versículo diario en portada, cajón deslizable con **Favoritos**, **Notas** e **Historial reciente**, enlaces compartibles por URL y generador de **tarjetas PNG compartibles** en formato Cuadrado (`1:1`) e Historia (`9:16`).
 
 ### 🔊 Audio Neural HD y Escucha Continua
 - **Motor híbrido de lectura en voz alta:** voces neurales en alta definición mediante `/api/tts` (`@andresaya/edge-tts`, con respaldo automático entre voces del mismo idioma y fallback a las mejores voces del navegador).
@@ -75,7 +78,7 @@ _Un códice bíblico digital inmersivo para leer, escuchar, visualizar y compren
 
    | Variable | Requerida | Descripción |
    | --- | :---: | --- |
-   | `GROQ_API_KEY` | Sí (para IA) | Clave de [Groq](https://console.groq.com/) para la Guía de esa Era y dirección de escenas. |
+   | `GROQ_API_KEY` | Sí (para IA y voz) | Clave de [Groq](https://console.groq.com/) para la Guía de esa Era, dirección de escenas y búsqueda por voz (`whisper-large-v3-turbo`). |
    | `GROQ_MODEL` | Opcional | Modelo de Groq (por defecto: `openai/gpt-oss-120b`). |
    | `CLOUDFLARE_ACCOUNT_ID` | Opcional | ID de cuenta de [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/) para generar láminas (`FLUX.1-schnell`, capa gratuita diaria). |
    | `CLOUDFLARE_API_TOKEN` | Opcional | Token API con permiso de Workers AI para generar ilustraciones. |
@@ -108,6 +111,7 @@ Todas las llamadas a APIs externas y claves privadas pasan por el servidor (midd
 | `/api/chapter` | `GET` | Devuelve el capítulo completo para lectura expandida, audio continuo y contexto de láminas. |
 | `/api/analyze` | `POST` | Genera el resumen y estudio estructurado en JSON con Groq (`simple` o `deep`). |
 | `/api/tts` | `POST` | Sintetiza audio MP3 con voces neurales (`@andresaya/edge-tts`) y respaldo automático por idioma. |
+| `/api/transcribe` | `POST` | Transcribe búsquedas por voz con Groq Whisper (`whisper-large-v3-turbo`) en cualquier navegador. |
 | `/api/visualize` | `POST` | Genera láminas históricas (`chapter` o `passage`) con Groq + Cloudflare Workers AI / Pollinations. |
 
 ---
@@ -137,10 +141,10 @@ Todas las llamadas a APIs externas y claves privadas pasan por el servidor (midd
 - **Backend / Serverless:** Netlify Functions (`netlify/functions/`) + middleware Vite (`server/`)
 - **APIs y Servicios:**
   - [HelloAO Free Use Bible API](https://bible.helloao.org/) — Textos bíblicos abiertos en múltiples versiones e idiomas
-  - [Groq API](https://groq.com/) — Estudio bíblico estructurado y dirección artística de escenas
+  - [Groq API](https://groq.com/) — Estudio bíblico estructurado, dirección de escenas y transcripción de voz (`whisper-large-v3-turbo`)
   - [Cloudflare Workers AI (`FLUX.1-schnell`)](https://developers.cloudflare.com/workers-ai/) — Generación de láminas bíblicas
   - `@andresaya/edge-tts` — Síntesis de voz neural HD
-- **Pruebas:** Vitest (10 suites, 47 pruebas unitarias)
+- **Pruebas:** Vitest (14 suites, 61 pruebas unitarias)
 
 ---
 
