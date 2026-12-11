@@ -6,6 +6,8 @@ import { ErrorMessage } from './components/ErrorMessage';
 import { SavedVersesPanel } from './components/SavedVersesPanel';
 import { DailyVerseCard } from './components/DailyVerseCard';
 import { LibraryDrawer } from './components/LibraryDrawer';
+import { TopicExplorerPanel } from './components/TopicExplorerPanel';
+import { TopicPassage } from './data/lifeTopics';
 import { ApiError, fetchVerse } from './services/bibleApi';
 import { BibleLanguage, BibleVerse, SearchFormData } from './types/bible';
 import { getDefaultBibleVersion, resolveBibleVersion } from './data/bibleVersions';
@@ -339,6 +341,21 @@ function App() {
     );
   };
 
+  const handleSelectTopicPassage = (passage: TopicPassage) => {
+    const defaultVersionId =
+      verse?.translationId && resolveBibleVersion(language, verse.translationId)
+        ? verse.translationId
+        : getDefaultBibleVersion(language).id;
+    void executeFetch(
+      passage.bookId,
+      passage.chapter,
+      passage.verse,
+      language,
+      defaultVersionId,
+      passage.endVerse
+    );
+  };
+
   const handleSelectSaved = (item: SavedVerseItem) => {
     const versionForCurrentLang = resolveBibleVersion(language, item.translationId)?.id;
     void executeFetch(
@@ -449,6 +466,12 @@ function App() {
               isLoading={isLoading}
               language={language}
               activeVerse={verse}
+            />
+
+            <TopicExplorerPanel
+              language={language}
+              isLoading={isLoading}
+              onSelectPassage={handleSelectTopicPassage}
             />
 
             {error && (

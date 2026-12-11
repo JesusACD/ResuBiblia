@@ -146,6 +146,13 @@ export interface Translations {
   importNotes: string;
   importSuccess: string;
   importError: string;
+  topicsTitle: string;
+  topicsSubtitle: string;
+  topicsSearchPlaceholder: string;
+  topicsEmpty: string;
+  topicsTabReference: string;
+  topicsTabTopic: string;
+  topicsInlineHeader: string;
 }
 
 export const translations: Record<BibleLanguage, Translations> = {
@@ -301,6 +308,13 @@ export const translations: Record<BibleLanguage, Translations> = {
     importNotes: 'Import',
     importSuccess: 'Notes restored successfully.',
     importError: 'Could not import that file. Choose a valid ResuBiblia JSON backup.',
+    topicsTitle: 'Search by Topic or Life Moment',
+    topicsSubtitle: 'No need to remember a chapter—choose what you are going through today',
+    topicsSearchPlaceholder: 'How are you feeling? e.g. anxiety, forgiveness, strength, family...',
+    topicsEmpty: 'No matching topic found. Try words like peace, fear, hope, or wisdom.',
+    topicsTabReference: 'By citation',
+    topicsTabTopic: 'By topic',
+    topicsInlineHeader: 'Matching life topics',
   },
   es: {
     title: 'ResuBiblia',
@@ -454,6 +468,13 @@ export const translations: Record<BibleLanguage, Translations> = {
     importNotes: 'Importar',
     importSuccess: 'Notas importadas correctamente.',
     importError: 'No se pudo importar el archivo. Selecciona un respaldo JSON válido de ResuBiblia.',
+    topicsTitle: 'Buscar por tema o situación de vida',
+    topicsSubtitle: 'Sin saber la cita exacta: elige lo que estás viviendo hoy',
+    topicsSearchPlaceholder: '¿Qué buscas o cómo te sientes? Ej. ansiedad, perdón, miedo, familia...',
+    topicsEmpty: 'No encontramos ese tema. Prueba palabras como paz, miedo, perdón o esperanza.',
+    topicsTabReference: 'Por cita',
+    topicsTabTopic: 'Por tema',
+    topicsInlineHeader: 'Temas relacionados',
   },
   pt: {
     title: 'ResuBiblia',
@@ -607,6 +628,13 @@ export const translations: Record<BibleLanguage, Translations> = {
     importNotes: 'Importar',
     importSuccess: 'Notas importadas com sucesso.',
     importError: 'Não foi possível importar o arquivo. Escolha um backup JSON válido do ResuBiblia.',
+    topicsTitle: 'Buscar por tema ou momento de vida',
+    topicsSubtitle: 'Sem precisar saber a referência: escolha o que você vive hoje',
+    topicsSearchPlaceholder: 'Como você se sente? Ex. ansiedade, perdão, medo, família...',
+    topicsEmpty: 'Nenhum tema encontrado. Tente palavras como paz, medo, esperança ou sabedoria.',
+    topicsTabReference: 'Por citação',
+    topicsTabTopic: 'Por tema',
+    topicsInlineHeader: 'Temas relacionados',
   },
   ar: {
     title: 'ريسوبيبليا',
@@ -760,6 +788,13 @@ export const translations: Record<BibleLanguage, Translations> = {
     importNotes: 'استيراد',
     importSuccess: 'تم استيراد الملاحظات بنجاح.',
     importError: 'تعذر استيراد الملف. اختر ملف نسخ احتياطي JSON صالحاً من ResuBiblia.',
+    topicsTitle: 'البحث حسب الموضوع أو موقف الحياة',
+    topicsSubtitle: 'دون الحاجة لحفظ رقم الآية: اختر ما تمر به اليوم',
+    topicsSearchPlaceholder: 'بماذا تشعر اليوم؟ مثلاً: قلق، مغفرة، خوف، أسرة...',
+    topicsEmpty: 'لم نجد موضوعاً مطابقاً. جرّب كلمات مثل: سلام، خوف، رجاء، حكمة.',
+    topicsTabReference: 'بالمرجع',
+    topicsTabTopic: 'بالموضوع',
+    topicsInlineHeader: 'مواضيع ذات صلة',
   },
   zh: {
     title: 'ResuBiblia',
@@ -913,5 +948,12 @@ export const translations: Record<BibleLanguage, Translations> = {
     importNotes: '导入',
     importSuccess: '笔记导入成功。',
     importError: '无法导入该文件，请选择有效的 ResuBiblia JSON 备份。',
+    topicsTitle: '按主题或生活情境查找',
+    topicsSubtitle: '无需记住章节，直接选择你此刻的心境或需要',
+    topicsSearchPlaceholder: '此刻的心情或需要？如：焦虑、饶恕、恐惧、家庭……',
+    topicsEmpty: '未找到匹配主题，可试试“平安、恐惧、盼望、智慧”等词。',
+    topicsTabReference: '按经文',
+    topicsTabTopic: '按主题',
+    topicsInlineHeader: '相关主题经文',
   },
 };

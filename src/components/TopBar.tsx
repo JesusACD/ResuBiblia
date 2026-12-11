@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Bookmark,
   BookOpen,
+  Compass,
   Search,
   SlidersHorizontal,
   X,
@@ -11,9 +12,11 @@ import { BibleLanguage, BibleVerse, SearchFormData } from '../types/bible';
 import { translations } from '../data/translations';
 import { parseBibleReference } from '../utils/parseReference';
 import { getDefaultBibleVersion } from '../data/bibleVersions';
+import { searchLifeTopics, TopicPassage } from '../data/lifeTopics';
 import { ThemeToggle } from './ThemeToggle';
 import { LanguageSelector } from './LanguageSelector';
 import { SearchForm } from './SearchForm';
+import { TopicExplorerPanel } from './TopicExplorerPanel';
 
 interface TopBarProps {
   language: BibleLanguage;
@@ -39,6 +42,8 @@ export function TopBar({
   const [quickQuery, setQuickQuery] = React.useState('');
   const [quickError, setQuickError] = React.useState(false);
   const [showPickerPopover, setShowPickerPopover] = React.useState(false);
+  const [pickerTab, setPickerTab] = React.useState<'reference' | 'topic'>('reference');
+  const [topicInitialQuery, setTopicInitialQuery] = React.useState('');
   const t = translations[language];
 
   React.useEffect(() => {
@@ -53,6 +58,16 @@ export function TopBar({
     e.preventDefault();
     const parsed = parseBibleReference(quickQuery);
     if (!parsed) {
+      // If user typed a topic/emotion (e.g. "ansiedad", "perdón"), open Topic Guide directly
+      const topicMatches = searchLifeTopics(quickQuery, language);
+      if (quickQuery.trim() && topicMatches.length > 0) {
+        setQuickError(false);
+        setTopicInitialQuery(quickQuery.trim());
+        setPickerTab('topic');
+        setShowPickerPopover(true);
+        setQuickQuery('');
+        return;
+      }
       setQuickError(true);
       return;
     }
@@ -72,6 +87,18 @@ export function TopBar({
   const handlePopoverSearch = (data: SearchFormData) => {
     setShowPickerPopover(false);
     onSearch(data);
+  };
+
+  const handleTopicPassageSelect = (passage: TopicPassage) => {
+    setShowPickerPopover(false);
+    onSearch({
+      bookId: passage.bookId,
+      chapter: passage.chapter,
+      verse: passage.verse,
+      endVerse: passage.endVerse,
+      language,
+      translationId: activeVerse?.translationId ?? getDefaultBibleVersion(language).id,
+    });
   };
 
   return (
@@ -167,7 +194,7 @@ export function TopBar({
         </div>
       </header>
 
-      {/* Selector de pasaje estilo índice desplegable */}
+      {/* Selector de pasaje estilo índice desplegable (Por cita | Por tema) */}
       {activeVerse && showPickerPopover && (
         <div
           role="dialog"
@@ -178,21 +205,69 @@ export function TopBar({
           }}
           className="fixed inset-0 z-50 flex items-start justify-center bg-[#0f0a06]/70 backdrop-blur-sm pt-16 px-4 pb-6 overflow-y-auto"
         >
-          <div className="w-full max-w-3xl relative">
-            <button
-              type="button"
-              onClick={() => setShowPickerPopover(false)}
-              aria-label={t.close}
-              className="absolute top-5 end-5 z-10 p-1.5 rounded-md text-[#7c613e] dark:text-[#b5966a] hover:text-[#2a1f16] dark:hover:text-[#efe3cf] hover:bg-[#e8d8ba]/50 dark:hover:bg-[#2d2118] transition-colors"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
-            <SearchForm
-              onSearch={handlePopoverSearch}
-              isLoading={isLoading}
-              language={language}
-              activeVerse={activeVerse}
-            />
+          <div className="w-full max-w-3xl bg-[#fbf5e8] dark:bg-[#1e1711] rounded-xl shadow-2xl border border-[#c7a978]/75 dark:border-[#d4a853]/35 overflow-hidden">
+            {/* Barra superior de pestañas Por cita / Por tema */}
+            <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3 border-b border-[#d6c29f]/70 dark:border-[#d4a853]/20 bg-[#f4ebd8]/60 dark:bg-[#16110c]">
+              <div role="tablist" className="inline-flex gap-4">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={pickerTab === 'reference'}
+                  onClick={() => setPickerTab('reference')}
+                  className={`inline-flex items-center gap-1.5 pb-1 font-display text-xs font-semibold uppercase tracking-[0.12em] border-b-2 transition-colors ${
+                    pickerTab === 'reference'
+                      ? 'border-[#8b2626] dark:border-[#d4a853] text-[#8b2626] dark:text-[#e7c985]'
+                      : 'border-transparent text-[#7a6040] dark:text-[#9c8465] hover:text-[#2a1f16] dark:hover:text-[#efe3cf]'
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.topicsTabReference}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={pickerTab === 'topic'}
+                  onClick={() => setPickerTab('topic')}
+                  className={`inline-flex items-center gap-1.5 pb-1 font-display text-xs font-semibold uppercase tracking-[0.12em] border-b-2 transition-colors ${
+                    pickerTab === 'topic'
+                      ? 'border-[#8b2626] dark:border-[#d4a853] text-[#8b2626] dark:text-[#e7c985]'
+                      : 'border-transparent text-[#7a6040] dark:text-[#9c8465] hover:text-[#2a1f16] dark:hover:text-[#efe3cf]'
+                  }`}
+                >
+                  <Compass className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.topicsTabTopic}</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowPickerPopover(false)}
+                aria-label={t.close}
+                className="p-1.5 rounded-md text-[#7c613e] dark:text-[#b5966a] hover:text-[#2a1f16] dark:hover:text-[#efe3cf] hover:bg-[#e8d8ba]/50 dark:hover:bg-[#2d2118] transition-colors"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            {pickerTab === 'reference' ? (
+              <SearchForm
+                onSearch={handlePopoverSearch}
+                isLoading={isLoading}
+                language={language}
+                activeVerse={activeVerse}
+                embedded
+              />
+            ) : (
+              <div className="p-5 sm:p-7">
+                <TopicExplorerPanel
+                  language={language}
+                  isLoading={isLoading}
+                  onSelectPassage={handleTopicPassageSelect}
+                  initialQuery={topicInitialQuery}
+                  embedded
+                />
+              </div>
+            )}
           </div>
         </div>
       )}

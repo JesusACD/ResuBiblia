@@ -4,9 +4,11 @@ import { bibleBookList, bibleBooksById } from '../data/books';
 import { getBookName } from '../data/bookTranslations';
 import { bibleVersionsByLanguage, getDefaultBibleVersion } from '../data/bibleVersions';
 import { featuredVerses } from '../data/featuredVerses';
+import { LifeTopic, searchLifeTopics, TopicPassage } from '../data/lifeTopics';
 import { translations } from '../data/translations';
 import { BibleLanguage, SearchFormData } from '../types/bible';
 import { parseBibleReference } from '../utils/parseReference';
+import { formatVerseRefRange } from '../utils/storage';
 
 const MAX_VERSE_RANGE = 20;
 
@@ -21,6 +23,7 @@ interface SearchFormProps {
     endVerse?: number;
     translationId: string;
   } | null;
+  embedded?: boolean;
 }
 
 export function SearchForm({
@@ -28,9 +31,11 @@ export function SearchForm({
   isLoading,
   language,
   activeVerse,
+  embedded = false,
 }: SearchFormProps) {
   const [quickQuery, setQuickQuery] = React.useState('');
   const [quickError, setQuickError] = React.useState<string | null>(null);
+  const [matchedTopics, setMatchedTopics] = React.useState<LifeTopic[]>([]);
   const [bookId, setBookId] = React.useState<string>(bibleBookList[0].id);
   const [translationId, setTranslationId] = React.useState<string>(
     () => getDefaultBibleVersion(language).id
@@ -75,10 +80,18 @@ export function SearchForm({
     e.preventDefault();
     const parsed = parseBibleReference(quickQuery);
     if (!parsed) {
+      const topicHits = searchLifeTopics(quickQuery, language);
+      if (quickQuery.trim() && topicHits.length > 0) {
+        setQuickError(null);
+        setMatchedTopics(topicHits.slice(0, 2));
+        return;
+      }
+      setMatchedTopics([]);
       setQuickError(t.quickSearchError);
       return;
     }
 
+    setMatchedTopics([]);
     setQuickError(null);
     setValidationError(null);
     setBookId(parsed.bookId);
@@ -90,6 +103,25 @@ export function SearchForm({
       chapter: parsed.chapter,
       verse: parsed.verse,
       endVerse: parsed.endVerse,
+      language,
+      translationId,
+    });
+  };
+
+  const handleSelectTopicSuggestion = (passage: TopicPassage) => {
+    setMatchedTopics([]);
+    setQuickError(null);
+    setValidationError(null);
+    setQuickQuery('');
+    setBookId(passage.bookId);
+    setChapterInput(String(passage.chapter));
+    setVerseInput(String(passage.verse));
+    setEndVerseInput(passage.endVerse ? String(passage.endVerse) : '');
+    onSearch({
+      bookId: passage.bookId,
+      chapter: passage.chapter,
+      verse: passage.verse,
+      endVerse: passage.endVerse,
       language,
       translationId,
     });
@@ -154,7 +186,13 @@ export function SearchForm({
   };
 
   return (
-    <div className="w-full bg-[#fbf5e8] dark:bg-[#1e1711] rounded-xl shadow-lg shadow-[#2a1d15]/15 dark:shadow-black/50 border border-[#c7a978]/70 dark:border-[#d4a853]/30 p-5 sm:p-7 space-y-6 transition-colors duration-200">
+    <div
+      className={
+        embedded
+          ? 'w-full p-5 sm:p-7 space-y-6'
+          : 'w-full bg-[#fbf5e8] dark:bg-[#1e1711] rounded-xl shadow-lg shadow-[#2a1d15]/15 dark:shadow-black/50 border border-[#c7a978]/70 dark:border-[#d4a853]/30 p-5 sm:p-7 space-y-6 transition-colors duration-200'
+      }
+    >
       {/* Búsqueda rápida por cita */}
       <form onSubmit={handleQuickSearch} className="space-y-2">
         <label
@@ -175,6 +213,7 @@ export function SearchForm({
             onChange={(e) => {
               setQuickQuery(e.target.value);
               if (quickError) setQuickError(null);
+              if (matchedTopics.length > 0) setMatchedTopics([]);
             }}
             placeholder={t.quickSearchPlaceholder}
             className="block w-full h-11 rounded-md border-[#c7a978]/70 dark:border-[#d4a853]/30 bg-[#fffdf7] dark:bg-[#15100c] text-[#2a1f16] dark:text-[#f2e6d0] placeholder:text-[#967e5c] dark:placeholder:text-[#7f6a4f] ps-10 pe-12 font-scripture text-base shadow-inner focus:border-[#b88835] focus:ring-[#b88835]"
@@ -192,6 +231,37 @@ export function SearchForm({
           <p role="alert" className="text-xs text-[#8b2626] dark:text-[#e07a6d]">
             {quickError}
           </p>
+        )}
+        {matchedTopics.length > 0 && (
+          <div className="rounded-md border border-[#c7a978]/80 dark:border-[#d4a853]/30 bg-[#f4ebd8]/85 dark:bg-[#16110c] p-3 space-y-2.5">
+            <p className="font-display text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8b2626] dark:text-[#d4a853]">
+              ✦ {t.topicsInlineHeader}
+            </p>
+            {matchedTopics.map((topic) => (
+              <div key={topic.id} className="space-y-1.5">
+                <p className="font-scripture text-sm font-semibold text-[#3c2a1a] dark:text-[#e7d6ba]">
+                  {topic.title[language]}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {topic.passages.map((passage) => {
+                    const label = `${getBookName(passage.bookId, language)} ${passage.chapter}:${formatVerseRefRange(passage.verse, passage.endVerse)}`;
+                    return (
+                      <button
+                        key={`${topic.id}-${passage.bookId}-${passage.chapter}-${passage.verse}`}
+                        type="button"
+                        disabled={isLoading}
+                        onClick={() => handleSelectTopicSuggestion(passage)}
+                        title={passage.why[language]}
+                        className="px-2.5 py-1 rounded text-xs font-scripture border border-[#d3be97] dark:border-[#d4a853]/30 bg-[#fffdf7] dark:bg-[#1e1711] text-[#3c2a1a] dark:text-[#efe3cf] hover:border-[#8b2626] dark:hover:border-[#d4a853] hover:text-[#8b2626] dark:hover:text-[#e7c985] transition-colors"
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
         )}
       </form>
 
