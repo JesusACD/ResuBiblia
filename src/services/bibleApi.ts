@@ -1,6 +1,12 @@
 import { BibleChapter, BibleLanguage, BibleVerse } from '../types/bible';
 import { getBookName } from '../data/bookTranslations';
 import { getDefaultBibleVersion } from '../data/bibleVersions';
+import {
+  loadOfflineChapter,
+  loadOfflineVerse,
+  storeOfflineChapter,
+  storeOfflineVerse,
+} from '../utils/offlineBibleCache';
 
 export type { BibleLanguage };
 export { getBookName };
@@ -75,6 +81,12 @@ export async function fetchVerse(
     return cached;
   }
 
+  const persistedOffline = loadOfflineVerse(cacheKey);
+  if (persistedOffline && typeof navigator !== 'undefined' && !navigator.onLine) {
+    verseCache.set(cacheKey, persistedOffline);
+    return persistedOffline;
+  }
+
   const params = new URLSearchParams({
     bookId: normalizedBookId,
     chapter: String(chapter),
@@ -86,19 +98,35 @@ export async function fetchVerse(
     params.set('endVerse', String(normalizedEnd));
   }
 
-  const response = await fetch(`/api/verse?${params.toString()}`, {
-    method: 'GET',
-    headers: { Accept: 'application/json' },
-    signal,
-  });
+  try {
+    const response = await fetch(`/api/verse?${params.toString()}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal,
+    });
 
-  if (!response.ok) {
-    await handleApiErrorResponse(response, 'Failed to fetch Bible verse.');
+    if (!response.ok) {
+      if (persistedOffline) {
+        verseCache.set(cacheKey, persistedOffline);
+        return persistedOffline;
+      }
+      await handleApiErrorResponse(response, 'Failed to fetch Bible verse.');
+    }
+
+    const data = (await response.json()) as BibleVerse;
+    verseCache.set(cacheKey, data);
+    storeOfflineVerse(cacheKey, data);
+    return data;
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
+    if (persistedOffline) {
+      verseCache.set(cacheKey, persistedOffline);
+      return persistedOffline;
+    }
+    throw err;
   }
-
-  const data = (await response.json()) as BibleVerse;
-  verseCache.set(cacheKey, data);
-  return data;
 }
 
 export async function fetchChapter(
@@ -117,6 +145,12 @@ export async function fetchChapter(
     return cached;
   }
 
+  const persistedOffline = loadOfflineChapter(cacheKey);
+  if (persistedOffline && typeof navigator !== 'undefined' && !navigator.onLine) {
+    chapterCache.set(cacheKey, persistedOffline);
+    return persistedOffline;
+  }
+
   const params = new URLSearchParams({
     bookId: normalizedBookId,
     chapter: String(chapter),
@@ -124,17 +158,33 @@ export async function fetchChapter(
     translationId: resolvedTranslationId,
   });
 
-  const response = await fetch(`/api/chapter?${params.toString()}`, {
-    method: 'GET',
-    headers: { Accept: 'application/json' },
-    signal,
-  });
+  try {
+    const response = await fetch(`/api/chapter?${params.toString()}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal,
+    });
 
-  if (!response.ok) {
-    await handleApiErrorResponse(response, 'Failed to fetch Bible chapter.');
+    if (!response.ok) {
+      if (persistedOffline) {
+        chapterCache.set(cacheKey, persistedOffline);
+        return persistedOffline;
+      }
+      await handleApiErrorResponse(response, 'Failed to fetch Bible chapter.');
+    }
+
+    const data = (await response.json()) as BibleChapter;
+    chapterCache.set(cacheKey, data);
+    storeOfflineChapter(cacheKey, data);
+    return data;
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
+    if (persistedOffline) {
+      chapterCache.set(cacheKey, persistedOffline);
+      return persistedOffline;
+    }
+    throw err;
   }
-
-  const data = (await response.json()) as BibleChapter;
-  chapterCache.set(cacheKey, data);
-  return data;
 }

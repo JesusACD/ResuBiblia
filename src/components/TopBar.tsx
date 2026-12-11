@@ -4,8 +4,10 @@ import {
   Bookmark,
   BookOpen,
   Compass,
+  Download,
   Search,
   SlidersHorizontal,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { BibleLanguage, BibleVerse, SearchFormData } from '../types/bible';
@@ -16,6 +18,7 @@ import {
 } from '../utils/spokenReference';
 import { getDefaultBibleVersion } from '../data/bibleVersions';
 import { searchLifeTopics, TopicPassage } from '../data/lifeTopics';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 import { getVoiceErrorMessage, useVoiceSearch } from '../hooks/useVoiceSearch';
 import { VoiceSearchButton } from './VoiceSearchButton';
 import { ThemeToggle } from './ThemeToggle';
@@ -49,6 +52,7 @@ export function TopBar({
   const [showPickerPopover, setShowPickerPopover] = React.useState(false);
   const [pickerTab, setPickerTab] = React.useState<'reference' | 'topic'>('reference');
   const [topicInitialQuery, setTopicInitialQuery] = React.useState('');
+  const pwa = usePwaInstall();
   const t = translations[language];
 
   React.useEffect(() => {
@@ -239,8 +243,19 @@ export function TopBar({
             </div>
           )}
 
-          {/* Controles de escritorio (Biblioteca, Vela/Día, Idioma) */}
+          {/* Controles de escritorio (Instalar PWA, Biblioteca, Vela/Día, Idioma) */}
           <div className="flex items-center gap-2 shrink-0">
+            {pwa.canInstall && (
+              <button
+                type="button"
+                onClick={() => void pwa.promptInstall()}
+                title={t.installAppTitle}
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md text-xs font-display font-semibold uppercase tracking-[0.08em] text-[#fbf5e8] bg-gradient-to-b from-[#8b2626] to-[#6b1b1b] hover:from-[#9c2d2d] hover:to-[#7a2020] dark:from-[#c49642] dark:to-[#9b7128] dark:text-[#19110a] dark:hover:from-[#d4a853] dark:hover:to-[#ad8030] border border-[#d4a853]/40 shadow-sm transition-all"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">{t.installApp}</span>
+              </button>
+            )}
             {activeVerse && (
               <button
                 type="button"
@@ -260,6 +275,17 @@ export function TopBar({
             <LanguageSelector value={language} onChange={onLanguageChange} />
           </div>
         </div>
+        {!pwa.isOnline && (
+          <div
+            role="status"
+            className="border-t border-[#c7a978]/50 dark:border-[#d4a853]/20 bg-[#f4e5c8]/95 dark:bg-[#231910]/95 px-4 py-1.5"
+          >
+            <div className="max-w-7xl mx-auto flex items-center justify-center gap-2 text-xs text-[#6e3f14] dark:text-[#e7c985] font-scripture">
+              <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{t.offlineBanner}</span>
+            </div>
+          </div>
+        )}
       </header>
 
       {/* Selector de pasaje estilo índice desplegable (Por cita | Por tema) */}

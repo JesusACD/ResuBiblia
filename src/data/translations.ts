@@ -171,6 +171,9 @@ export interface Translations {
   eraCardLocation: string;
   eraCardRelatedTitle: string;
   regenerateAnalysis: string;
+  installApp: string;
+  installAppTitle: string;
+  offlineBanner: string;
 }
 
 export const translations: Record<BibleLanguage, Translations> = {
@@ -353,6 +356,9 @@ export const translations: Record<BibleLanguage, Translations> = {
     eraCardLocation: 'Place',
     eraCardRelatedTitle: 'Related passages',
     regenerateAnalysis: 'Refresh study',
+    installApp: 'Install',
+    installAppTitle: 'Install ResuBiblia as an app',
+    offlineBanner: 'Offline mode · You can still read your cached verses, favorites, notes, and saved study summaries.',
   },
   es: {
     title: 'ResuBiblia',
@@ -533,6 +539,9 @@ export const translations: Record<BibleLanguage, Translations> = {
     eraCardLocation: 'Lugar',
     eraCardRelatedTitle: 'Pasajes relacionados',
     regenerateAnalysis: 'Actualizar estudio',
+    installApp: 'Instalar',
+    installAppTitle: 'Instalar ResuBiblia como aplicación',
+    offlineBanner: 'Modo sin conexión · Puedes seguir leyendo tus versículos, favoritos, notas y resúmenes guardados.',
   },
   pt: {
     title: 'ResuBiblia',
@@ -713,6 +722,9 @@ export const translations: Record<BibleLanguage, Translations> = {
     eraCardLocation: 'Lugar',
     eraCardRelatedTitle: 'Passagens relacionadas',
     regenerateAnalysis: 'Atualizar estudo',
+    installApp: 'Instalar',
+    installAppTitle: 'Instalar o ResuBiblia como aplicativo',
+    offlineBanner: 'Modo offline · Você ainda pode ler seus versículos, favoritos, notas e resumos salvos.',
   },
   ar: {
     title: 'ريسوبيبليا',
@@ -893,6 +905,9 @@ export const translations: Record<BibleLanguage, Translations> = {
     eraCardLocation: 'المكان',
     eraCardRelatedTitle: 'مقاطع مرتبطة',
     regenerateAnalysis: 'تحديث الدراسة',
+    installApp: 'تثبيت',
+    installAppTitle: 'تثبيت ريسوبيبليا كتطبيق',
+    offlineBanner: 'وضع عدم الاتصال · يمكنك متابعة قراءة الآيات والمفضلة والملاحظات والملخصات المحفوظة.',
   },
   zh: {
     title: 'ResuBiblia',
@@ -1072,5 +1087,8 @@ export const translations: Record<BibleLanguage, Translations> = {
     eraCardLocation: '发生地点',
     eraCardRelatedTitle: '相关经文连结',
     regenerateAnalysis: '刷新研读',
+    installApp: '安装应用',
+    installAppTitle: '将 ResuBiblia 安装到设备',
+    offlineBanner: '离线模式 · 仍可阅读已缓存的经文、收藏、页边笔记与研读摘要。',
   },
 };
