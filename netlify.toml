@@ -24,6 +24,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/visualize"
+  to = "/.netlify/functions/visualize"
+  status = 200
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

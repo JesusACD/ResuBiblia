@@ -16,6 +16,7 @@ import {
   Landmark,
   Lightbulb,
   Loader2,
+  Palette,
   Pause,
   Play,
   RefreshCw,
@@ -59,6 +60,7 @@ import {
 } from '../utils/readingPreferences';
 import { useSpeechReader } from '../hooks/useSpeechReader';
 import { VerseImageModal } from './VerseImageModal';
+import { SceneVisualizerPanel } from './SceneVisualizerPanel';
 
 interface VerseCardProps {
   verse: BibleVerse;
@@ -218,6 +220,7 @@ export function VerseCard({
   const [copiedLink, setCopiedLink] = React.useState(false);
   const [copiedAnalysis, setCopiedAnalysis] = React.useState(false);
   const [showImageModal, setShowImageModal] = React.useState(false);
+  const [showScenePanel, setShowScenePanel] = React.useState(false);
 
   // Reading font size preference
   const [fontSize, setFontSize] = React.useState<ReadingFontSize>(() =>
@@ -708,6 +711,20 @@ export function VerseCard({
 
             <button
               type="button"
+              onClick={() => setShowScenePanel((prev) => !prev)}
+              aria-pressed={showScenePanel}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                showScenePanel
+                  ? 'bg-amber-50 dark:bg-amber-900/35 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300'
+                  : 'bg-white dark:bg-slate-700/70 border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
+              }`}
+            >
+              <Palette className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{t.visualizeScene}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowImageModal(true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700/70 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
             >
@@ -1000,6 +1017,15 @@ export function VerseCard({
           )}
         </div>
       </div>
+
+      {/* Panel desplegable: Visualización de escena bíblica con IA (bajo demanda) */}
+      {showScenePanel && (
+        <SceneVisualizerPanel
+          verse={verse}
+          language={language}
+          onClose={() => setShowScenePanel(false)}
+        />
+      )}
 
       {/* Panel desplegable: Lector de capítulo completo */}
       {showChapter && (

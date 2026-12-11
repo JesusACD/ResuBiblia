@@ -1,5 +1,13 @@
 export type BibleLanguage = 'en' | 'es' | 'pt' | 'ar' | 'zh';
 export type AnalysisMode = 'simple' | 'deep';
+export type SceneArtStyle = 'painting' | 'watercolor' | 'cinematic' | 'engraving';
+
+export interface VerseSceneResult {
+  imageDataUrl: string;
+  caption: string;
+  style: SceneArtStyle;
+  provider: 'cloudflare' | 'pollinations';
+}
 
 export interface BibleBook {
   id: string;

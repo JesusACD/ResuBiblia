@@ -9,6 +9,8 @@ import {
   isValidLanguage,
 } from './server/bibleHandlers';
 import { synthesizeSpeech } from './server/ttsHandler';
+import { generateVerseScene } from './server/visualizeHandler';
+import { isValidSceneStyle } from './src/data/sceneStyles';
 
 function readRequestBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -136,6 +138,58 @@ function apiDevMiddleware(env: Record<string, string>): Plugin {
         }
 
         sendJson(res, result.status, { error: result.error });
+        return;
+      }
+
+      if (parsedUrl.pathname === '/api/visualize') {
+        if (req.method !== 'POST') {
+          sendJson(res, 405, { error: 'Method not allowed' });
+          return;
+        }
+
+        let body: Record<string, unknown>;
+        try {
+          const raw = await readRequestBody(req);
+          body = JSON.parse(raw) as Record<string, unknown>;
+        } catch {
+          sendJson(res, 400, { error: 'Invalid JSON body', code: 'BAD_REQUEST' });
+          return;
+        }
+
+        if (!isValidLanguage(body.language)) {
+          sendJson(res, 400, { error: 'Unsupported language', code: 'BAD_REQUEST' });
+          return;
+        }
+
+        const rawStyle = body.style === undefined ? 'painting' : body.style;
+        if (!isValidSceneStyle(rawStyle)) {
+          sendJson(res, 400, { error: 'Unsupported art style', code: 'BAD_REQUEST' });
+          return;
+        }
+
+        const result = await generateVerseScene({
+          bookId: String(body.bookId ?? ''),
+          book: typeof body.book === 'string' ? body.book : undefined,
+          chapter: Number(body.chapter),
+          verse: Number(body.verse),
+          endVerse: body.endVerse !== undefined ? Number(body.endVerse) : undefined,
+          text: String(body.text ?? ''),
+          language: body.language,
+          style: rawStyle,
+          groqApiKey: env.GROQ_API_KEY || env.VITE_GROQ_API_KEY,
+          groqModel: env.GROQ_MODEL,
+          cloudflareAccountId: env.CLOUDFLARE_ACCOUNT_ID,
+          cloudflareApiToken: env.CLOUDFLARE_API_TOKEN,
+          pollinationsApiKey: env.POLLINATIONS_API_KEY,
+        });
+
+        sendJson(
+          res,
+          result.status,
+          result.status === 200
+            ? result.data
+            : { error: result.error, code: result.code }
+        );
         return;
       }
 

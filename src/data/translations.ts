@@ -32,6 +32,20 @@ export interface Translations {
   share: string;
   linkCopied: string;
   createImage: string;
+  visualizeScene: string;
+  scenePanelTitle: string;
+  sceneDescription: string;
+  sceneStyleLabel: string;
+  sceneStylePainting: string;
+  sceneStyleWatercolor: string;
+  sceneStyleCinematic: string;
+  sceneStyleEngraving: string;
+  sceneGenerate: string;
+  sceneLoading: string;
+  sceneDisclaimer: string;
+  sceneDownload: string;
+  sceneError: string;
+  sceneConfigError: string;
   imageModalTitle: string;
   imageTheme: string;
   imageFormat: string;
@@ -130,6 +144,22 @@ export const translations: Record<BibleLanguage, Translations> = {
     share: 'Share link',
     linkCopied: 'Link copied',
     createImage: 'Image',
+    visualizeScene: 'AI Scene',
+    scenePanelTitle: 'Visual Biblical Scene (AI)',
+    sceneDescription:
+      'Generate a respectful artistic illustration depicting the historical event or imagery behind this passage on demand.',
+    sceneStyleLabel: 'Art style',
+    sceneStylePainting: 'Classic painting',
+    sceneStyleWatercolor: 'Watercolor',
+    sceneStyleCinematic: 'Cinematic',
+    sceneStyleEngraving: 'Classic engraving',
+    sceneGenerate: 'Visualize scene',
+    sceneLoading: 'Composing historical scene and generating illustration...',
+    sceneDisclaimer: 'Artistic AI representation inspired by the passage.',
+    sceneDownload: 'Download scene',
+    sceneError: 'Could not generate the scene illustration. Please try again.',
+    sceneConfigError:
+      'To generate visual scenes, configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (free daily tier) in your server environment.',
     imageModalTitle: 'Create shareable verse card',
     imageTheme: 'Style',
     imageFormat: 'Format',
@@ -229,6 +259,22 @@ export const translations: Record<BibleLanguage, Translations> = {
     share: 'Compartir',
     linkCopied: 'Enlace copiado',
     createImage: 'Imagen',
+    visualizeScene: 'Escena IA',
+    scenePanelTitle: 'Visualizar escena bíblica (IA)',
+    sceneDescription:
+      'Genera bajo demanda una ilustración artística respetuosa que muestre el evento histórico o la imagen detrás de este pasaje.',
+    sceneStyleLabel: 'Estilo artístico',
+    sceneStylePainting: 'Pintura clásica',
+    sceneStyleWatercolor: 'Acuarela',
+    sceneStyleCinematic: 'Cinematográfico',
+    sceneStyleEngraving: 'Grabado clásico',
+    sceneGenerate: 'Generar ilustración',
+    sceneLoading: 'Imaginando la escena histórica y generando la ilustración...',
+    sceneDisclaimer: 'Representación artística generada por IA inspirada en el pasaje.',
+    sceneDownload: 'Descargar escena',
+    sceneError: 'No se pudo generar la ilustración de la escena. Intenta nuevamente.',
+    sceneConfigError:
+      'Para generar escenas visuales, configura CLOUDFLARE_ACCOUNT_ID y CLOUDFLARE_API_TOKEN (capa gratuita diaria) en tu archivo .env del servidor.',
     imageModalTitle: 'Crear imagen para compartir',
     imageTheme: 'Estilo',
     imageFormat: 'Formato',
@@ -328,6 +374,22 @@ export const translations: Record<BibleLanguage, Translations> = {
     share: 'Compartilhar',
     linkCopied: 'Link copiado',
     createImage: 'Imagem',
+    visualizeScene: 'Cena IA',
+    scenePanelTitle: 'Visualizar cena bíblica (IA)',
+    sceneDescription:
+      'Gere sob demanda uma ilustração artística respeitosa que retrate o evento histórico ou a metáfora desta passagem.',
+    sceneStyleLabel: 'Estilo artístico',
+    sceneStylePainting: 'Pintura clássica',
+    sceneStyleWatercolor: 'Aquarela',
+    sceneStyleCinematic: 'Cinematográfico',
+    sceneStyleEngraving: 'Gravura clássica',
+    sceneGenerate: 'Gerar ilustração',
+    sceneLoading: 'Compondo a cena histórica e gerando a ilustração...',
+    sceneDisclaimer: 'Representação artística gerada por IA inspirada na passagem.',
+    sceneDownload: 'Baixar cena',
+    sceneError: 'Não foi possível gerar a ilustração da cena. Tente novamente.',
+    sceneConfigError:
+      'Para gerar cenas visuais, configure CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN (plano gratuito diário) no servidor.',
     imageModalTitle: 'Criar imagem para compartilhar',
     imageTheme: 'Estilo',
     imageFormat: 'Formato',
@@ -427,6 +489,22 @@ export const translations: Record<BibleLanguage, Translations> = {
     share: 'مشاركة',
     linkCopied: 'تم نسخ الرابط',
     createImage: 'صورة',
+    visualizeScene: 'مشهد بالذكاء',
+    scenePanelTitle: 'تصوّر المشهد الكتابي (AI)',
+    sceneDescription:
+      'أنشئ عند الطلب لوحة فنية محترمة تُظهر الحدث التاريخي أو الصورة الرمزية لهذا المقطع.',
+    sceneStyleLabel: 'الأسلوب الفني',
+    sceneStylePainting: 'لوحة كلاسيكية',
+    sceneStyleWatercolor: 'ألوان مائية',
+    sceneStyleCinematic: 'سينمائي',
+    sceneStyleEngraving: 'نقش كلاسيكي',
+    sceneGenerate: 'إنشاء المشهد',
+    sceneLoading: 'جاري إعداد المشهد التاريخي ورسم الصورة...',
+    sceneDisclaimer: 'تصور فني مُنشأ بالذكاء الاصطناعي مستوحى من المقطع.',
+    sceneDownload: 'تنزيل المشهد',
+    sceneError: 'تعذر إنشاء صورة المشهد. يرجى المحاولة مرة أخرى.',
+    sceneConfigError:
+      'لإنشاء مشاهد مرئية، أضف CLOUDFLARE_ACCOUNT_ID و CLOUDFLARE_API_TOKEN (الباقة المجانية اليومية) في إعدادات الخادم.',
     imageModalTitle: 'إنشاء بطاقة صورة للمشاركة',
     imageTheme: 'النمط',
     imageFormat: 'المقاس',
@@ -526,6 +604,22 @@ export const translations: Record<BibleLanguage, Translations> = {
     share: '分享链接',
     linkCopied: '链接已复制',
     createImage: '生成图片',
+    visualizeScene: 'AI 场景画',
+    scenePanelTitle: '经文场景可视化 (AI)',
+    sceneDescription:
+      '按需生成一幅尊重历史背景的艺术插画，直观呈现这段经文所描绘的事件或画面。',
+    sceneStyleLabel: '艺术风格',
+    sceneStylePainting: '古典油画',
+    sceneStyleWatercolor: '温润水彩',
+    sceneStyleCinematic: '电影纪实',
+    sceneStyleEngraving: '经典版画',
+    sceneGenerate: '生成场景插画',
+    sceneLoading: '正在构思历史场景并绘制插画...',
+    sceneDisclaimer: '由 AI 根据经文创作的艺术表现画面。',
+    sceneDownload: '下载插画',
+    sceneError: '无法生成该场景插画，请重试。',
+    sceneConfigError:
+      '如需生成场景插画，请在服务器 .env 中配置 CLOUDFLARE_ACCOUNT_ID 与 CLOUDFLARE_API_TOKEN（每日免费额度）。',
     imageModalTitle: '制作可分享的经文卡片',
     imageTheme: '主题风格',
     imageFormat: '尺寸比例',
