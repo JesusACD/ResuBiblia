@@ -464,7 +464,7 @@ export function EraGuidePanel({
   const currentTabItem = guideTabConfig[activeGuideTab];
 
   return (
-    <aside className="codex-page-right p-6 sm:p-7 lg:px-9 lg:py-7 flex flex-col justify-between gap-5 border-t lg:border-t-0 lg:border-s border-[#d6c29f]/70 dark:border-[#d4a853]/15">
+    <aside className="codex-page-right rounded-b-md lg:rounded-b-none lg:rounded-e-md p-6 sm:p-7 lg:px-9 lg:py-7 flex flex-col justify-between gap-5 border-t lg:border-t-0 lg:border-s border-[#d6c29f]/70 dark:border-[#d4a853]/15">
       <div className="space-y-5">
         {/* Encabezado impreso de página derecha */}
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#d4bf99]/80 dark:border-[#d4a853]/20">
@@ -771,9 +771,9 @@ export function EraGuidePanel({
               {/* Resumen en recuadro de nota dorada */}
               <div className="ps-4 pe-3 py-3 border-s-2 border-[#b88835] dark:border-[#d4a853] bg-[#f3e8d2]/65 dark:bg-[#241c15]/80 rounded-e-md">
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h3 className="font-display text-[11px] font-bold uppercase tracking-[0.15em] text-[#8b2626] dark:text-[#d4a853]">
-                      {t.summary}
+                      {t.summary} · {displayBookName} {verse.chapter}:{rangeLabel}
                     </h3>
                     {fromCache && (
                       <span className="inline-flex items-center gap-1 text-[10px] text-[#695233] dark:text-[#a8906e]">
@@ -854,6 +854,9 @@ export function EraGuidePanel({
           ) : (
             /* Invitación serena bajo demanda (0 tokens) */
             <div className="rounded-md border border-[#d4bf99]/80 dark:border-[#d4a853]/25 bg-[#f4ebd8]/60 dark:bg-[#17120d]/70 p-5 text-center space-y-3">
+              <p className="font-display text-[10px] font-semibold uppercase tracking-[0.16em] text-[#8b2626] dark:text-[#d4a853]">
+                ✦ {displayBookName} {verse.chapter}:{rangeLabel}
+              </p>
               <p className="font-scripture italic text-base text-[#523d25] dark:text-[#cbb898] leading-relaxed">
                 {analysisMode === 'simple'
                   ? t.analysisModeSimpleDesc

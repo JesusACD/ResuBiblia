@@ -264,6 +264,36 @@ export function ScriptureStudio({
       ? speech.activeQueueItemId
       : null;
 
+  // Keep the right-hand EraGuidePanel synchronized with the active verse in Chapter mode
+  // (whether selected or currently being read/paused during continuous chapter playback).
+  const effectiveStudyVerse = React.useMemo<BibleVerse>(() => {
+    if (readingTab !== 'chapter' || !chapterData) {
+      return verse;
+    }
+
+    const activeChapterNum =
+      playingChapterVerseNumber !== null ? playingChapterVerseNumber : verse.verse;
+    const matchedEntry = chapterData.verses.find(
+      (entry) => entry.number === activeChapterNum
+    );
+
+    if (!matchedEntry) {
+      return verse;
+    }
+
+    if (matchedEntry.number === verse.verse && !verse.endVerse) {
+      return verse;
+    }
+
+    return {
+      ...verse,
+      verse: matchedEntry.number,
+      endVerse: undefined,
+      text: matchedEntry.text,
+      verses: undefined,
+    };
+  }, [readingTab, chapterData, playingChapterVerseNumber, verse]);
+
   const stopSpeech = speech.stop;
   React.useEffect(() => {
     stopSpeech();
@@ -499,7 +529,7 @@ export function ScriptureStudio({
       <div className="pointer-events-none absolute inset-1.5 rounded-[14px] border border-[#d4a853]/25" />
 
       {/* Bloque físico de páginas abiertas (2 hojas + lomo central) */}
-      <div className="codex-pages-block rounded-md overflow-hidden grid grid-cols-1 lg:grid-cols-2 relative min-h-[640px]">
+      <div className="codex-pages-block rounded-md overflow-x-clip grid grid-cols-1 lg:grid-cols-2 relative min-h-[640px]">
         {/* Cinta marcapáginas carmesí colgando del lomo central (clic para guardar favorito) */}
         <button
           type="button"
@@ -520,10 +550,11 @@ export function ScriptureStudio({
         </button>
 
         {/* PÁGINA IZQUIERDA: LA SAGRADA ESCRITURA */}
-        <article className="codex-page-left p-6 sm:p-7 lg:px-9 lg:py-7 flex flex-col justify-between gap-5">
-          <div className="space-y-5">
-            {/* Encabezado clásico de hoja bíblica */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#d4bf99]/80 dark:border-[#d4a853]/20">
+        <article className="codex-page-left rounded-t-md lg:rounded-t-none lg:rounded-s-md p-6 sm:p-7 lg:px-9 lg:py-7">
+          <div className="flex flex-col gap-4 lg:sticky lg:top-20">
+            <div className="space-y-4">
+              {/* Encabezado clásico de hoja bíblica */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#d4bf99]/80 dark:border-[#d4a853]/20">
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="font-display text-xs font-semibold uppercase tracking-[0.18em] text-[#8b2626] dark:text-[#d4a853]">
                   {displayBookName} · {t.chapter} {verse.chapter}
@@ -617,7 +648,7 @@ export function ScriptureStudio({
             {/* Pestañas editoriales discretas de vista de página */}
             <div
               role="tablist"
-              className="grid grid-cols-3 border-b border-[#d4bf99]/75 dark:border-[#d4a853]/20"
+              className="shrink-0 grid grid-cols-3 border-b border-[#d4bf99]/75 dark:border-[#d4a853]/20"
             >
               <button
                 type="button"
@@ -666,9 +697,9 @@ export function ScriptureStudio({
             </div>
 
             {/* CUERPO SAGRADO DE LA PÁGINA IZQUIERDA */}
-            <div className="min-h-[300px] flex flex-col justify-center">
+            <div>
               {readingTab === 'passage' && (
-                <div className="py-5 sm:py-8 space-y-6">
+                <div className="py-4 sm:py-6 space-y-5">
                   {/* Título monumental de la cita */}
                   <div className="text-center space-y-2">
                     <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-[0.08em] text-[#291e14] dark:text-[#f4e8d2]">
@@ -858,7 +889,7 @@ export function ScriptureStudio({
               )}
 
               {readingTab === 'chapter' && (
-                <div className="space-y-3 py-1">
+                <div className="space-y-2.5 py-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h1 className="font-display text-lg font-semibold tracking-[0.08em] text-[#291e14] dark:text-[#f2e6d0]">
                       {displayBookName} {verse.chapter}
@@ -878,7 +909,7 @@ export function ScriptureStudio({
                       {chapterError}
                     </p>
                   ) : chapterData ? (
-                    <div className="max-h-[420px] overflow-y-auto codex-scroll pe-2 space-y-1">
+                    <div className="h-[380px] sm:h-[420px] lg:h-[calc(100vh-22rem)] lg:min-h-[320px] lg:max-h-[500px] overflow-y-auto codex-scroll pe-2 space-y-1">
                       {chapterData.verses.map((entry, idx) => {
                         const isCurrentlySpoken = playingChapterVerseNumber === entry.number;
                         const isHighlighted =
@@ -899,9 +930,15 @@ export function ScriptureStudio({
                             ref={shouldScrollTarget ? activeChapterVerseRef : undefined}
                             type="button"
                             onClick={() => {
-                              if (isSpeakingChapter) {
+                              if (
+                                isSpeakingChapter &&
+                                (speech.status === 'speaking' || speech.status === 'loading')
+                              ) {
                                 startChapterPlayback(idx);
                               } else {
+                                if (isSpeakingChapter) {
+                                  speech.stop();
+                                }
                                 onNavigateVerse(entry.number);
                               }
                             }}
@@ -1003,7 +1040,7 @@ export function ScriptureStudio({
           </div>
 
           {/* PIE DE PÁGINA IZQUIERDA: Dock de Voz Neural + A-/A+ + Pasar página */}
-          <div className="space-y-4">
+          <div className="shrink-0 space-y-4">
             {/* Barra discreta de Voz Neural y tamaño de lectura */}
             <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-md bg-[#efe3cb]/75 dark:bg-[#15100c]/85 border border-[#d4bf99]/80 dark:border-[#d4a853]/20">
               {speech.isSupported ? (
@@ -1166,7 +1203,10 @@ export function ScriptureStudio({
               </button>
 
               <span className="font-display text-[11px] tracking-[0.18em] tabular-nums text-[#8a704d] dark:text-[#8c7556]">
-                {rangeLabel} / {verse.totalVerses}
+                {readingTab === 'chapter' && playingChapterVerseNumber !== null
+                  ? playingChapterVerseNumber
+                  : rangeLabel}{' '}
+                / {verse.totalVerses}
               </span>
 
               <button
@@ -1180,11 +1220,12 @@ export function ScriptureStudio({
               </button>
             </div>
           </div>
+          </div>
         </article>
 
         {/* PÁGINA DERECHA: CRÓNICA E ILUSTRACIÓN DE LA ERA */}
         <EraGuidePanel
-          verse={verse}
+          verse={effectiveStudyVerse}
           language={language}
           fontSize={fontSize}
           speech={speech}
