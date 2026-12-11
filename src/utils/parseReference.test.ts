@@ -53,6 +53,29 @@ describe('parseBibleReference', () => {
     });
   });
 
+  it('supports verse ranges with hyphen or en-dash and rejects invalid ranges', () => {
+    expect(parseBibleReference('Juan 3:16-18')).toEqual({
+      bookId: 'JHN',
+      chapter: 3,
+      verse: 16,
+      endVerse: 18,
+    });
+    expect(parseBibleReference('Salmos 23:1–6')).toEqual({
+      bookId: 'PSA',
+      chapter: 23,
+      verse: 1,
+      endVerse: 6,
+    });
+    expect(parseBibleReference('Rom 8:28-28')).toEqual({
+      bookId: 'ROM',
+      chapter: 8,
+      verse: 28,
+      endVerse: undefined,
+    });
+    expect(parseBibleReference('Juan 3:18-16')).toBeNull();
+    expect(parseBibleReference('Salmos 119:1-30')).toBeNull();
+  });
+
   it('returns null for invalid books or chapters out of range', () => {
     expect(parseBibleReference('LibroInventado 1:1')).toBeNull();
     expect(parseBibleReference('Judas 5:1')).toBeNull();

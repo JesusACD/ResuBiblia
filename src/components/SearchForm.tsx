@@ -8,6 +8,8 @@ import { translations } from '../data/translations';
 import { BibleLanguage, SearchFormData } from '../types/bible';
 import { parseBibleReference } from '../utils/parseReference';
 
+const MAX_VERSE_RANGE = 20;
+
 interface SearchFormProps {
   onSearch: (data: SearchFormData) => void;
   isLoading: boolean;
@@ -16,6 +18,7 @@ interface SearchFormProps {
     bookId: string;
     chapter: number;
     verse: number;
+    endVerse?: number;
     translationId: string;
   } | null;
 }
@@ -34,6 +37,7 @@ export function SearchForm({
   );
   const [chapterInput, setChapterInput] = React.useState<string>('1');
   const [verseInput, setVerseInput] = React.useState<string>('1');
+  const [endVerseInput, setEndVerseInput] = React.useState<string>('');
   const [validationError, setValidationError] = React.useState<string | null>(null);
 
   const versions = bibleVersionsByLanguage[language];
@@ -51,6 +55,7 @@ export function SearchForm({
     setBookId(activeVerse.bookId);
     setChapterInput(String(activeVerse.chapter));
     setVerseInput(String(activeVerse.verse));
+    setEndVerseInput(activeVerse.endVerse ? String(activeVerse.endVerse) : '');
     if (versions.some((v) => v.id === activeVerse.translationId)) {
       setTranslationId(activeVerse.translationId);
     }
@@ -79,10 +84,12 @@ export function SearchForm({
     setBookId(parsed.bookId);
     setChapterInput(String(parsed.chapter));
     setVerseInput(String(parsed.verse));
+    setEndVerseInput(parsed.endVerse ? String(parsed.endVerse) : '');
     onSearch({
       bookId: parsed.bookId,
       chapter: parsed.chapter,
       verse: parsed.verse,
+      endVerse: parsed.endVerse,
       language,
       translationId,
     });
@@ -92,6 +99,8 @@ export function SearchForm({
     e.preventDefault();
     const chapter = Number.parseInt(chapterInput, 10);
     const verse = Number.parseInt(verseInput, 10);
+    const trimmedEnd = endVerseInput.trim();
+    const parsedEnd = trimmedEnd ? Number.parseInt(trimmedEnd, 10) : undefined;
 
     if (
       !Number.isInteger(chapter) ||
@@ -104,12 +113,24 @@ export function SearchForm({
       return;
     }
 
+    if (parsedEnd !== undefined) {
+      if (
+        !Number.isInteger(parsedEnd) ||
+        parsedEnd < verse ||
+        parsedEnd - verse + 1 > MAX_VERSE_RANGE
+      ) {
+        setValidationError(t.invalidReference);
+        return;
+      }
+    }
+
     setValidationError(null);
     setQuickError(null);
     onSearch({
       bookId,
       chapter,
       verse,
+      endVerse: parsedEnd && parsedEnd > verse ? parsedEnd : undefined,
       language,
       translationId,
     });
@@ -122,6 +143,7 @@ export function SearchForm({
     setBookId(refBookId);
     setChapterInput(String(refChapter));
     setVerseInput(String(refVerse));
+    setEndVerseInput('');
     onSearch({
       bookId: refBookId,
       chapter: refChapter,
@@ -233,8 +255,8 @@ export function SearchForm({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-12 gap-4 items-end">
-          <div className="sm:col-span-4">
+        <div className="grid grid-cols-3 sm:grid-cols-12 gap-3 sm:gap-4 items-end">
+          <div className="sm:col-span-3">
             <div className="flex items-center justify-between gap-1 mb-1.5">
               <label
                 htmlFor="chapter"
@@ -261,7 +283,7 @@ export function SearchForm({
             />
           </div>
 
-          <div className="sm:col-span-4">
+          <div className="sm:col-span-3">
             <label
               htmlFor="verse"
               className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5 whitespace-nowrap"
@@ -282,11 +304,37 @@ export function SearchForm({
             />
           </div>
 
-          <div className="col-span-2 sm:col-span-4">
+          <div className="sm:col-span-3">
+            <div className="flex items-center justify-between gap-1 mb-1.5">
+              <label
+                htmlFor="end-verse"
+                className="text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
+              >
+                {t.endVerse}
+              </label>
+              <span className="text-[11px] text-slate-400 dark:text-slate-500 whitespace-nowrap">
+                {t.optionalShort}
+              </span>
+            </div>
+            <input
+              type="number"
+              id="end-verse"
+              min={1}
+              placeholder="—"
+              value={endVerseInput}
+              onChange={(e) => {
+                setEndVerseInput(e.target.value);
+                setValidationError(null);
+              }}
+              className="block w-full h-11 rounded-xl border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900/70 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
+            />
+          </div>
+
+          <div className="col-span-3 sm:col-span-3">
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full h-11 flex items-center justify-center gap-2 px-5 rounded-xl shadow-sm shadow-indigo-500/20 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-offset-slate-800 transition-colors disabled:opacity-50"
+              className="w-full h-11 flex items-center justify-center gap-2 px-4 rounded-xl shadow-sm shadow-indigo-500/20 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-offset-slate-800 transition-colors disabled:opacity-50"
             >
               {isLoading ? (
                 <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
@@ -319,7 +367,8 @@ export function SearchForm({
             const isActive =
               activeVerse?.bookId === item.bookId &&
               activeVerse?.chapter === item.chapter &&
-              activeVerse?.verse === item.verse;
+              activeVerse?.verse === item.verse &&
+              !activeVerse?.endVerse;
 
             return (
               <button

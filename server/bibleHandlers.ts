@@ -1,12 +1,19 @@
 import { bibleBooksById } from '../src/data/books';
 import { getBookName } from '../src/data/bookTranslations';
 import { resolveBibleVersion } from '../src/data/bibleVersions';
-import type { BibleLanguage, BibleVerse, VerseAnalysis } from '../src/types/bible';
+import type {
+  BibleChapter,
+  BibleLanguage,
+  BibleVerse,
+  VerseAnalysis,
+  VerseEntry,
+} from '../src/types/bible';
 
 const HELLOAO_API_BASE_URL = 'https://bible.helloao.org/api';
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
 export const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
+export const MAX_VERSE_RANGE_LENGTH = 20;
 
 export type ApiErrorCode = 'NOT_FOUND' | 'BAD_REQUEST' | 'CONFIG_ERROR' | 'UPSTREAM_ERROR';
 
@@ -38,6 +45,7 @@ interface HelloAoChapterPayload {
 
 interface CachedChapter {
   verses: Map<number, string>;
+  orderedVerses: VerseEntry[];
   totalVerses: number;
 }
 
@@ -75,6 +83,7 @@ export function extractHelloAoVerseText(content: unknown[]): string {
 function parseChapterVerses(payload: HelloAoChapterPayload): CachedChapter {
   const entries = payload.chapter?.content ?? [];
   const verses = new Map<number, string>();
+  const orderedVerses: VerseEntry[] = [];
   let totalVerses = 0;
 
   for (const entry of entries) {
@@ -82,6 +91,7 @@ function parseChapterVerses(payload: HelloAoChapterPayload): CachedChapter {
       const text = extractHelloAoVerseText(entry.content);
       if (text) {
         verses.set(entry.number, text);
+        orderedVerses.push({ number: entry.number, text });
         if (entry.number > totalVerses) {
           totalVerses = entry.number;
         }
@@ -89,7 +99,74 @@ function parseChapterVerses(payload: HelloAoChapterPayload): CachedChapter {
     }
   }
 
-  return { verses, totalVerses };
+  orderedVerses.sort((a, b) => a.number - b.number);
+  return { verses, orderedVerses, totalVerses };
+}
+
+async function loadHelloAoChapter(
+  versionId: string,
+  normalizedBookId: string,
+  chapter: number,
+  fetchFn: typeof fetch
+): Promise<HandlerResult<CachedChapter>> {
+  const cacheKey = `${versionId}:${normalizedBookId}:${chapter}`;
+  const cached = fetchFn === fetch ? chapterCache.get(cacheKey) : undefined;
+  if (cached) {
+    return { status: 200, data: cached };
+  }
+
+  try {
+    const response = await fetchFn(
+      `${HELLOAO_API_BASE_URL}/${encodeURIComponent(versionId)}/${normalizedBookId}/${chapter}.json`,
+      {
+        headers: { Accept: 'application/json' },
+      }
+    );
+
+    if (response.status === 404) {
+      return {
+        status: 404,
+        code: 'NOT_FOUND',
+        error: 'Chapter or verse not found. Please check the reference.',
+      };
+    }
+
+    if (!response.ok) {
+      return {
+        status: 502,
+        code: 'UPSTREAM_ERROR',
+        error: `Bible API responded with status ${response.status}.`,
+      };
+    }
+
+    const payload = (await response.json()) as HelloAoChapterPayload;
+    const parsed = parseChapterVerses(payload);
+
+    if (parsed.orderedVerses.length === 0) {
+      return {
+        status: 404,
+        code: 'NOT_FOUND',
+        error: 'Chapter content is empty or unavailable.',
+      };
+    }
+
+    if (fetchFn === fetch) {
+      if (chapterCache.size >= MAX_CHAPTER_CACHE) {
+        const oldestKey = chapterCache.keys().next().value;
+        if (oldestKey) chapterCache.delete(oldestKey);
+      }
+      chapterCache.set(cacheKey, parsed);
+    }
+
+    return { status: 200, data: parsed };
+  } catch (error) {
+    console.error('Error fetching chapter from HelloAO Bible API:', error);
+    return {
+      status: 502,
+      code: 'UPSTREAM_ERROR',
+      error: 'Failed to connect to Bible API.',
+    };
+  }
 }
 
 const languageNames: Record<BibleLanguage, string> = {
@@ -105,10 +182,10 @@ function buildSystemPrompt(language: BibleLanguage): string {
     `You are an expert in theology and biblical studies. Respond ONLY in ${languageNames[language]}.`,
     'Return a valid JSON object matching this exact schema without extra keys or markdown:',
     '{',
-    '  "summary": "Brief, accurate summary of the verse in at most 2 sentences.",',
+    '  "summary": "Brief, accurate summary of the passage in at most 2 sentences.",',
     '  "explanation": {',
     '    "historical": "Relevant historical context: era, author/audience, key events, and significance.",',
-    '    "cultural": "Cultural, social, or literary aspects of the era that illuminate the verse.",',
+    '    "cultural": "Cultural, social, or literary aspects of the era that illuminate the passage.",',
     '    "practical": "Concrete, grounded practical applications for modern daily life."',
     '  }',
     '}',
@@ -164,6 +241,7 @@ export interface FetchVerseParams {
   bookId: string;
   chapter: number;
   verse: number;
+  endVerse?: number;
   language: BibleLanguage;
   translationId?: string;
   fetchFn?: typeof fetch;
@@ -173,6 +251,7 @@ export async function fetchVerseFromApi({
   bookId,
   chapter,
   verse,
+  endVerse,
   language,
   translationId,
   fetchFn = fetch,
@@ -201,6 +280,23 @@ export async function fetchVerseFromApi({
     };
   }
 
+  const normalizedEndVerse =
+    endVerse !== undefined && !Number.isNaN(endVerse) ? endVerse : undefined;
+
+  if (normalizedEndVerse !== undefined) {
+    if (
+      !Number.isInteger(normalizedEndVerse) ||
+      normalizedEndVerse < verse ||
+      normalizedEndVerse - verse + 1 > MAX_VERSE_RANGE_LENGTH
+    ) {
+      return {
+        status: 400,
+        code: 'BAD_REQUEST',
+        error: `Invalid verse range. Maximum range is ${MAX_VERSE_RANGE_LENGTH} verses.`,
+      };
+    }
+  }
+
   if (!isValidLanguage(language)) {
     return {
       status: 400,
@@ -218,60 +314,117 @@ export async function fetchVerseFromApi({
     };
   }
 
-  const cacheKey = `${version.id}:${normalizedBookId}:${chapter}`;
-  let chapterData = fetchFn === fetch ? chapterCache.get(cacheKey) : undefined;
-
-  if (!chapterData) {
-    try {
-      const response = await fetchFn(
-        `${HELLOAO_API_BASE_URL}/${encodeURIComponent(version.id)}/${normalizedBookId}/${chapter}.json`,
-        {
-          headers: { Accept: 'application/json' },
-        }
-      );
-
-      if (response.status === 404) {
-        return {
-          status: 404,
-          code: 'NOT_FOUND',
-          error: 'Chapter or verse not found. Please check the reference.',
-        };
-      }
-
-      if (!response.ok) {
-        return {
-          status: 502,
-          code: 'UPSTREAM_ERROR',
-          error: `Bible API responded with status ${response.status}.`,
-        };
-      }
-
-      const payload = (await response.json()) as HelloAoChapterPayload;
-      chapterData = parseChapterVerses(payload);
-
-      if (fetchFn === fetch && chapterData.verses.size > 0) {
-        if (chapterCache.size >= MAX_CHAPTER_CACHE) {
-          const oldestKey = chapterCache.keys().next().value;
-          if (oldestKey) chapterCache.delete(oldestKey);
-        }
-        chapterCache.set(cacheKey, chapterData);
-      }
-    } catch (error) {
-      console.error('Error fetching chapter from HelloAO Bible API:', error);
-      return {
-        status: 502,
-        code: 'UPSTREAM_ERROR',
-        error: 'Failed to connect to Bible API.',
-      };
-    }
+  const chapterResult = await loadHelloAoChapter(
+    version.id,
+    normalizedBookId,
+    chapter,
+    fetchFn
+  );
+  if (chapterResult.status !== 200 || !chapterResult.data) {
+    return {
+      status: chapterResult.status,
+      code: chapterResult.code,
+      error: chapterResult.error,
+    };
   }
 
-  const verseText = chapterData.verses.get(verse);
-  if (!verseText) {
+  const chapterData = chapterResult.data;
+  const targetEnd = normalizedEndVerse ?? verse;
+  const matchedVerses: VerseEntry[] = [];
+
+  for (let current = verse; current <= targetEnd; current += 1) {
+    const text = chapterData.verses.get(current);
+    if (!text) {
+      return {
+        status: 404,
+        code: 'NOT_FOUND',
+        error: 'Verse or range not found. Please check the reference.',
+      };
+    }
+    matchedVerses.push({ number: current, text });
+  }
+
+  const combinedText = matchedVerses.map((v) => v.text).join(' ');
+
+  return {
+    status: 200,
+    data: {
+      bookId: normalizedBookId,
+      book: getBookName(normalizedBookId, language),
+      chapter,
+      verse,
+      endVerse: targetEnd > verse ? targetEnd : undefined,
+      totalVerses: chapterData.totalVerses,
+      text: combinedText,
+      verses: matchedVerses,
+      language,
+      translationId: version.id,
+      translationName: version.name,
+    },
+  };
+}
+
+export interface FetchChapterParams {
+  bookId: string;
+  chapter: number;
+  language: BibleLanguage;
+  translationId?: string;
+  fetchFn?: typeof fetch;
+}
+
+export async function fetchChapterFromApi({
+  bookId,
+  chapter,
+  language,
+  translationId,
+  fetchFn = fetch,
+}: FetchChapterParams): Promise<HandlerResult<BibleChapter>> {
+  const normalizedBookId = bookId.trim().toUpperCase();
+  const book = bibleBooksById[normalizedBookId];
+  if (!book) {
     return {
-      status: 404,
-      code: 'NOT_FOUND',
-      error: 'Verse not found. Please check the reference.',
+      status: 400,
+      code: 'BAD_REQUEST',
+      error: `Invalid book identifier "${bookId}".`,
+    };
+  }
+
+  if (!Number.isInteger(chapter) || chapter < 1 || chapter > book.chapters) {
+    return {
+      status: 400,
+      code: 'BAD_REQUEST',
+      error: 'Invalid chapter number.',
+    };
+  }
+
+  if (!isValidLanguage(language)) {
+    return {
+      status: 400,
+      code: 'BAD_REQUEST',
+      error: `Unsupported language "${String(language)}".`,
+    };
+  }
+
+  const version = resolveBibleVersion(language, translationId);
+  if (!version) {
+    return {
+      status: 400,
+      code: 'BAD_REQUEST',
+      error: `Unsupported translation "${String(translationId)}" for language "${language}".`,
+    };
+  }
+
+  const chapterResult = await loadHelloAoChapter(
+    version.id,
+    normalizedBookId,
+    chapter,
+    fetchFn
+  );
+  if (chapterResult.status !== 200 || !chapterResult.data) {
+    return {
+      status: chapterResult.status,
+      code: chapterResult.code,
+      error: chapterResult.error,
     };
   }
 
@@ -281,9 +434,8 @@ export async function fetchVerseFromApi({
       bookId: normalizedBookId,
       book: getBookName(normalizedBookId, language),
       chapter,
-      verse,
-      totalVerses: chapterData.totalVerses,
-      text: verseText,
+      totalVerses: chapterResult.data.totalVerses,
+      verses: chapterResult.data.orderedVerses,
       language,
       translationId: version.id,
       translationName: version.name,
@@ -296,6 +448,7 @@ export interface AnalyzeVerseParams {
   book?: string;
   chapter: number;
   verse: number;
+  endVerse?: number;
   text: string;
   language: BibleLanguage;
   apiKey?: string;
@@ -308,6 +461,7 @@ export async function fetchAnalysisFromGroq({
   book,
   chapter,
   verse,
+  endVerse,
   text,
   language,
   apiKey,
@@ -338,7 +492,11 @@ export async function fetchAnalysisFromGroq({
   }
 
   const displayBook = book?.trim() || getBookName(bookId.trim().toUpperCase(), language);
-  const userPrompt = `Analyze this Bible verse:\n${displayBook} ${chapter}:${verse}\n"${text.trim()}"`;
+  const verseRangeLabel =
+    endVerse && Number.isInteger(endVerse) && endVerse > verse
+      ? `${verse}-${endVerse}`
+      : `${verse}`;
+  const userPrompt = `Analyze this Bible passage:\n${displayBook} ${chapter}:${verseRangeLabel}\n"${text.trim()}"`;
 
   try {
     const response = await fetchFn(GROQ_API_URL, {

@@ -29,6 +29,7 @@ export default async function handler(request: Request): Promise<Response> {
     book: typeof body.book === 'string' ? body.book : undefined,
     chapter: Number(body.chapter),
     verse: Number(body.verse),
+    endVerse: body.endVerse !== undefined ? Number(body.endVerse) : undefined,
     text: String(body.text ?? ''),
     language,
     apiKey: process.env.GROQ_API_KEY || process.env.VITE_GROQ_API_KEY,

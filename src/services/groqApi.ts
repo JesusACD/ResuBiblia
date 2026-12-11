@@ -8,18 +8,21 @@ export function buildAnalysisCacheKey(
   bookId: string,
   chapter: number,
   verse: number,
-  language: BibleLanguage
+  language: BibleLanguage,
+  endVerse?: number
 ): string {
-  return `${language}:${bookId.trim().toUpperCase()}:${chapter}:${verse}`;
+  const rangePart = endVerse && endVerse > verse ? `${verse}-${endVerse}` : String(verse);
+  return `${language}:${bookId.trim().toUpperCase()}:${chapter}:${rangePart}`;
 }
 
 export function getCachedVerseAnalysis(
   bookId: string,
   chapter: number,
   verse: number,
-  language: BibleLanguage
+  language: BibleLanguage,
+  endVerse?: number
 ): VerseAnalysis | null {
-  const cacheKey = buildAnalysisCacheKey(bookId, chapter, verse, language);
+  const cacheKey = buildAnalysisCacheKey(bookId, chapter, verse, language, endVerse);
   const mem = analysisCache.get(cacheKey);
   if (mem) return mem;
 
@@ -43,11 +46,25 @@ export async function getVerseAnalysis(
   verse: number,
   text: string,
   language: BibleLanguage,
+  endVerse?: number,
   signal?: AbortSignal
 ): Promise<VerseAnalysis> {
   const normalizedBookId = bookId.trim().toUpperCase();
-  const cacheKey = buildAnalysisCacheKey(normalizedBookId, chapter, verse, language);
-  const cached = getCachedVerseAnalysis(normalizedBookId, chapter, verse, language);
+  const normalizedEnd = endVerse && endVerse > verse ? endVerse : undefined;
+  const cacheKey = buildAnalysisCacheKey(
+    normalizedBookId,
+    chapter,
+    verse,
+    language,
+    normalizedEnd
+  );
+  const cached = getCachedVerseAnalysis(
+    normalizedBookId,
+    chapter,
+    verse,
+    language,
+    normalizedEnd
+  );
   if (cached) {
     return cached;
   }
@@ -63,6 +80,7 @@ export async function getVerseAnalysis(
       book,
       chapter,
       verse,
+      endVerse: normalizedEnd,
       text,
       language,
     }),

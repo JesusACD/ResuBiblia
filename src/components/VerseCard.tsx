@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Bookmark,
+  BookText,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -9,15 +10,17 @@ import {
   Globe2,
   Landmark,
   Lightbulb,
+  Loader2,
   RefreshCw,
   Share2,
   Sparkles,
 } from 'lucide-react';
-import { BibleLanguage, BibleVerse, VerseAnalysis } from '../types/bible';
+import { BibleChapter, BibleLanguage, BibleVerse, VerseAnalysis } from '../types/bible';
 import { getCachedVerseAnalysis, getVerseAnalysis } from '../services/groqApi';
-import { ApiError } from '../services/bibleApi';
+import { ApiError, fetchChapter } from '../services/bibleApi';
 import { getBookName } from '../data/bookTranslations';
 import { translations } from '../data/translations';
+import { formatVerseRefRange } from '../utils/storage';
 
 interface VerseCardProps {
   verse: BibleVerse;
@@ -43,14 +46,26 @@ export function VerseCard({
   const [copiedVerse, setCopiedVerse] = React.useState(false);
   const [copiedLink, setCopiedLink] = React.useState(false);
   const [copiedAnalysis, setCopiedAnalysis] = React.useState(false);
+
+  // Full chapter reader state
+  const [showChapter, setShowChapter] = React.useState(false);
+  const [chapterData, setChapterData] = React.useState<BibleChapter | null>(null);
+  const [chapterLoading, setChapterLoading] = React.useState(false);
+  const [chapterError, setChapterError] = React.useState<string | null>(null);
+
   const abortRef = React.useRef<AbortController | null>(null);
+  const chapterAbortRef = React.useRef<AbortController | null>(null);
+  const activeChapterVerseRef = React.useRef<HTMLButtonElement | null>(null);
 
   const t = translations[language];
   const displayBookName = getBookName(verse.bookId, language);
+  const rangeLabel = formatVerseRefRange(verse.verse, verse.endVerse);
+  const lastVerseInSelection = verse.endVerse ?? verse.verse;
   const canGoPrevious = verse.verse > 1;
-  const canGoNext = verse.totalVerses > 0 && verse.verse < verse.totalVerses;
+  const canGoNext = verse.totalVerses > 0 && lastVerseInSelection < verse.totalVerses;
+  const isRange = Boolean(verse.verses && verse.verses.length > 1);
 
-  // On verse or language change: abort pending AI requests and ONLY restore local cache (0 tokens spent)
+  // On verse/range/language change: abort pending AI requests and ONLY restore local cache (0 tokens)
   React.useEffect(() => {
     abortRef.current?.abort();
     abortRef.current = null;
@@ -64,7 +79,8 @@ export function VerseCard({
       verse.bookId,
       verse.chapter,
       verse.verse,
-      language
+      language,
+      verse.endVerse
     );
     setAnalysis(cached);
     setFromCache(Boolean(cached));
@@ -72,7 +88,77 @@ export function VerseCard({
     return () => {
       abortRef.current?.abort();
     };
-  }, [verse.bookId, verse.chapter, verse.verse, language]);
+  }, [verse.bookId, verse.chapter, verse.verse, verse.endVerse, language]);
+
+  // Keep chapter reader synced if user toggles it on or changes chapter/version/language
+  React.useEffect(() => {
+    if (!showChapter) return;
+
+    const alreadyMatches =
+      chapterData &&
+      chapterData.bookId === verse.bookId &&
+      chapterData.chapter === verse.chapter &&
+      chapterData.language === language &&
+      chapterData.translationId === verse.translationId;
+
+    if (alreadyMatches) {
+      return;
+    }
+
+    chapterAbortRef.current?.abort();
+    const controller = new AbortController();
+    chapterAbortRef.current = controller;
+
+    const loadChapter = async () => {
+      try {
+        setChapterLoading(true);
+        setChapterError(null);
+        const result = await fetchChapter(
+          verse.bookId,
+          verse.chapter,
+          language,
+          verse.translationId,
+          controller.signal
+        );
+        if (!controller.signal.aborted) {
+          setChapterData(result);
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (!controller.signal.aborted) {
+          setChapterError(t.chapterLoadError);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setChapterLoading(false);
+        }
+      }
+    };
+
+    void loadChapter();
+
+    return () => {
+      controller.abort();
+    };
+  }, [
+    showChapter,
+    verse.bookId,
+    verse.chapter,
+    verse.translationId,
+    language,
+    chapterData,
+    t.chapterLoadError,
+  ]);
+
+  // Smoothly scroll highlighted verse into view inside chapter panel
+  React.useEffect(() => {
+    if (showChapter && chapterData && activeChapterVerseRef.current) {
+      activeChapterVerseRef.current.scrollIntoView({
+        block: 'nearest',
+        behavior: 'smooth',
+      });
+    }
+  }, [showChapter, chapterData, verse.verse]);
 
   const handleGenerateAnalysis = async () => {
     abortRef.current?.abort();
@@ -89,6 +175,7 @@ export function VerseCard({
         verse.verse,
         verse.text,
         language,
+        verse.endVerse,
         controller.signal
       );
       if (!controller.signal.aborted) {
@@ -115,7 +202,7 @@ export function VerseCard({
   };
 
   const handleCopyVerse = async () => {
-    const formatted = `${displayBookName} ${verse.chapter}:${verse.verse} (${verse.translationName}) — "${verse.text}"`;
+    const formatted = `${displayBookName} ${verse.chapter}:${rangeLabel} (${verse.translationName}) — "${verse.text}"`;
     try {
       await navigator.clipboard.writeText(formatted);
       setCopiedVerse(true);
@@ -130,6 +217,11 @@ export function VerseCard({
     url.searchParams.set('book', verse.bookId);
     url.searchParams.set('chapter', String(verse.chapter));
     url.searchParams.set('verse', String(verse.verse));
+    if (verse.endVerse && verse.endVerse > verse.verse) {
+      url.searchParams.set('endVerse', String(verse.endVerse));
+    } else {
+      url.searchParams.delete('endVerse');
+    }
     url.searchParams.set('lang', language);
     url.searchParams.set('version', verse.translationId);
 
@@ -145,7 +237,7 @@ export function VerseCard({
   const handleCopyAnalysis = async () => {
     if (!analysis) return;
     const formatted = [
-      `${displayBookName} ${verse.chapter}:${verse.verse} (${verse.translationName})`,
+      `${displayBookName} ${verse.chapter}:${rangeLabel} (${verse.translationName})`,
       `"${verse.text}"`,
       '',
       `${t.summary}:`,
@@ -172,13 +264,13 @@ export function VerseCard({
 
   return (
     <article className="w-full max-w-3xl mx-auto bg-white dark:bg-slate-800/95 rounded-2xl shadow-lg shadow-slate-200/60 dark:shadow-black/30 border border-slate-200/80 dark:border-slate-700/80 overflow-hidden transition-colors duration-200">
-      {/* Cabecera y Texto del Versículo */}
+      {/* Cabecera y Texto del Versículo / Pasaje */}
       <div className="p-6 sm:p-8 border-b border-slate-200/80 dark:border-slate-700/80 bg-gradient-to-br from-white via-white to-indigo-50/40 dark:from-slate-800 dark:via-slate-800 dark:to-indigo-950/20">
         <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
-                {displayBookName} {verse.chapter}:{verse.verse}
+                {displayBookName} {verse.chapter}:{rangeLabel}
               </h2>
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-700/60">
                 {verse.translationName}
@@ -243,16 +335,29 @@ export function VerseCard({
           </div>
         </div>
 
-        {/* Texto bíblico estilo editorial */}
+        {/* Texto bíblico estilo editorial (soporta versículo único o rango con superíndices) */}
         <blockquote className="relative ps-5 border-s-4 border-indigo-500/80 dark:border-indigo-400/80 my-4">
-          <p className="font-serif text-xl sm:text-2xl leading-relaxed text-slate-800 dark:text-slate-100">
-            “{verse.text}”
-          </p>
+          {isRange && verse.verses ? (
+            <p className="font-serif text-lg sm:text-xl leading-relaxed text-slate-800 dark:text-slate-100 space-x-1">
+              {verse.verses.map((v) => (
+                <span key={v.number} className="inline">
+                  <sup className="font-sans text-xs font-bold text-indigo-600 dark:text-indigo-400 me-1 select-none">
+                    {v.number}
+                  </sup>
+                  {v.text}{' '}
+                </span>
+              ))}
+            </p>
+          ) : (
+            <p className="font-serif text-xl sm:text-2xl leading-relaxed text-slate-800 dark:text-slate-100">
+              “{verse.text}”
+            </p>
+          )}
         </blockquote>
 
-        {/* Navegación anterior / siguiente */}
-        {onNavigateVerse && (canGoPrevious || canGoNext) && (
-          <div className="mt-6 pt-4 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between gap-2">
+        {/* Barra de navegación y botón de capítulo completo */}
+        <div className="mt-6 pt-4 border-t border-slate-200/70 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-3">
+          {onNavigateVerse && (
             <button
               type="button"
               disabled={!canGoPrevious || isVerseLoading}
@@ -262,23 +367,93 @@ export function VerseCard({
               <ChevronLeft className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
               <span>{t.previousVerse}</span>
             </button>
+          )}
 
+          <div className="flex items-center gap-2 mx-auto">
             <span className="text-xs font-medium tabular-nums px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-700/60 text-slate-500 dark:text-slate-400">
-              {verse.verse} / {verse.totalVerses}
+              {rangeLabel} / {verse.totalVerses}
             </span>
 
             <button
               type="button"
+              onClick={() => setShowChapter((prev) => !prev)}
+              aria-expanded={showChapter}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                showChapter
+                  ? 'bg-indigo-50 dark:bg-indigo-900/40 border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300'
+                  : 'bg-white dark:bg-slate-700/60 border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
+              }`}
+            >
+              <BookText className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{showChapter ? t.hideChapter : t.viewChapter}</span>
+            </button>
+          </div>
+
+          {onNavigateVerse && (
+            <button
+              type="button"
               disabled={!canGoNext || isVerseLoading}
-              onClick={() => onNavigateVerse(verse.verse + 1)}
+              onClick={() => onNavigateVerse(lastVerseInSelection + 1)}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-700/80 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               <span>{t.nextVerse}</span>
               <ChevronRight className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
+
+      {/* Panel desplegable: Lector de capítulo completo */}
+      {showChapter && (
+        <div className="border-b border-slate-200/80 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-900/50 p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+              {displayBookName} {verse.chapter}
+            </h3>
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              {t.chapterClickHint}
+            </span>
+          </div>
+
+          {chapterLoading ? (
+            <div className="flex items-center justify-center gap-2 py-8 text-sm text-slate-500 dark:text-slate-400">
+              <Loader2 className="w-4 h-4 animate-spin text-indigo-500" aria-hidden="true" />
+              <span>{t.loadingChapter}</span>
+            </div>
+          ) : chapterError ? (
+            <p role="alert" className="text-sm text-red-600 dark:text-red-400 py-4 text-center">
+              {chapterError}
+            </p>
+          ) : chapterData ? (
+            <div className="max-h-80 overflow-y-auto pe-2 space-y-1.5">
+              {chapterData.verses.map((entry) => {
+                const isHighlighted =
+                  entry.number >= verse.verse && entry.number <= lastVerseInSelection;
+                const isFirstHighlighted = entry.number === verse.verse;
+
+                return (
+                  <button
+                    key={entry.number}
+                    ref={isFirstHighlighted ? activeChapterVerseRef : undefined}
+                    type="button"
+                    onClick={() => onNavigateVerse?.(entry.number)}
+                    className={`w-full text-start px-3 py-2 rounded-lg text-sm leading-relaxed transition-colors ${
+                      isHighlighted
+                        ? 'bg-indigo-100/80 dark:bg-indigo-900/40 text-slate-900 dark:text-white ring-1 ring-indigo-300 dark:ring-indigo-700'
+                        : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/80'
+                    }`}
+                  >
+                    <span className="inline-block min-w-[1.75rem] font-semibold tabular-nums text-xs text-indigo-600 dark:text-indigo-400">
+                      {entry.number}
+                    </span>
+                    <span className="font-serif text-[15px]">{entry.text}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+      )}
 
       {/* Sección de Análisis IA bajo demanda */}
       <div className="p-6 sm:p-8">

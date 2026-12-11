@@ -3,6 +3,7 @@ import {
   DEFAULT_GROQ_MODEL,
   extractHelloAoVerseText,
   fetchAnalysisFromGroq,
+  fetchChapterFromApi,
   fetchVerseFromApi,
   parseVerseAnalysisJson,
 } from './bibleHandlers';
@@ -146,8 +147,10 @@ describe('fetchVerseFromApi (HelloAO)', () => {
       book: 'João',
       chapter: 3,
       verse: 16,
+      endVerse: undefined,
       totalVerses: 17,
       text: 'Porque Deus amou o mundo de tal maneira...',
+      verses: [{ number: 16, text: 'Porque Deus amou o mundo de tal maneira...' }],
       language: 'pt',
       translationId: 'por_blj',
       translationName: 'Bíblia Livre',
@@ -180,6 +183,78 @@ describe('fetchVerseFromApi (HelloAO)', () => {
 
     expect(result.status).toBe(404);
     expect(result.code).toBe('NOT_FOUND');
+  });
+
+  it('supports fetching a verse range and rejects ranges over 20 verses', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          chapter: {
+            number: 3,
+            content: [
+              { type: 'verse', number: 16, content: ['Verso 16.'] },
+              { type: 'verse', number: 17, content: ['Verso 17.'] },
+              { type: 'verse', number: 18, content: ['Verso 18.'] },
+            ],
+          },
+        }),
+        { status: 200 }
+      )
+    );
+
+    const rangeResult = await fetchVerseFromApi({
+      bookId: 'JHN',
+      chapter: 3,
+      verse: 16,
+      endVerse: 18,
+      language: 'es',
+      fetchFn: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(rangeResult.status).toBe(200);
+    expect(rangeResult.data?.endVerse).toBe(18);
+    expect(rangeResult.data?.verses).toHaveLength(3);
+    expect(rangeResult.data?.text).toBe('Verso 16. Verso 17. Verso 18.');
+
+    const oversized = await fetchVerseFromApi({
+      bookId: 'PSA',
+      chapter: 119,
+      verse: 1,
+      endVerse: 25,
+      language: 'es',
+      fetchFn: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(oversized.status).toBe(400);
+    expect(oversized.code).toBe('BAD_REQUEST');
+  });
+
+  it('fetches full ordered chapter via fetchChapterFromApi', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          chapter: {
+            number: 23,
+            content: [
+              { type: 'verse', number: 2, content: ['En lugares de delicados pastos.'] },
+              { type: 'verse', number: 1, content: ['Jehová es mi pastor.'] },
+            ],
+          },
+        }),
+        { status: 200 }
+      )
+    );
+
+    const result = await fetchChapterFromApi({
+      bookId: 'PSA',
+      chapter: 23,
+      language: 'es',
+      fetchFn: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(result.status).toBe(200);
+    expect(result.data?.totalVerses).toBe(2);
+    expect(result.data?.verses.map((v) => v.number)).toEqual([1, 2]);
   });
 });
 

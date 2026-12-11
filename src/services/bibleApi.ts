@@ -1,4 +1,4 @@
-import { BibleLanguage, BibleVerse } from '../types/bible';
+import { BibleChapter, BibleLanguage, BibleVerse } from '../types/bible';
 import { getBookName } from '../data/bookTranslations';
 import { getDefaultBibleVersion } from '../data/bibleVersions';
 
@@ -24,9 +24,35 @@ export class ApiError extends Error {
 }
 
 const verseCache = new Map<string, BibleVerse>();
+const chapterCache = new Map<string, BibleChapter>();
 
 export function clearVerseCache(): void {
   verseCache.clear();
+  chapterCache.clear();
+}
+
+async function handleApiErrorResponse(response: Response, fallbackMessage: string): Promise<never> {
+  let errorBody: { error?: string; code?: BibleApiErrorCode } = {};
+  try {
+    errorBody = (await response.json()) as {
+      error?: string;
+      code?: BibleApiErrorCode;
+    };
+  } catch {
+    // Ignore non-JSON error body
+  }
+
+  const code: BibleApiErrorCode =
+    errorBody.code ??
+    (response.status === 404
+      ? 'NOT_FOUND'
+      : response.status === 503
+        ? 'CONFIG_ERROR'
+        : response.status === 400
+          ? 'BAD_REQUEST'
+          : 'UPSTREAM_ERROR');
+
+  throw new ApiError(errorBody.error || fallbackMessage, code, response.status);
 }
 
 export async function fetchVerse(
@@ -35,11 +61,15 @@ export async function fetchVerse(
   verse: number,
   language: BibleLanguage = 'es',
   translationId?: string,
+  endVerse?: number,
   signal?: AbortSignal
 ): Promise<BibleVerse> {
   const normalizedBookId = bookId.trim().toUpperCase();
   const resolvedTranslationId = translationId || getDefaultBibleVersion(language).id;
-  const cacheKey = `${language}:${resolvedTranslationId}:${normalizedBookId}:${chapter}:${verse}`;
+  const normalizedEnd = endVerse && endVerse > verse ? endVerse : undefined;
+  const rangePart = normalizedEnd ? `${verse}-${normalizedEnd}` : String(verse);
+  const cacheKey = `${language}:${resolvedTranslationId}:${normalizedBookId}:${chapter}:${rangePart}`;
+
   const cached = verseCache.get(cacheKey);
   if (cached) {
     return cached;
@@ -52,6 +82,9 @@ export async function fetchVerse(
     language,
     translationId: resolvedTranslationId,
   });
+  if (normalizedEnd) {
+    params.set('endVerse', String(normalizedEnd));
+  }
 
   const response = await fetch(`/api/verse?${params.toString()}`, {
     method: 'GET',
@@ -60,32 +93,48 @@ export async function fetchVerse(
   });
 
   if (!response.ok) {
-    let errorBody: { error?: string; code?: BibleApiErrorCode } = {};
-    try {
-      errorBody = (await response.json()) as {
-        error?: string;
-        code?: BibleApiErrorCode;
-      };
-    } catch {
-      // Ignore non-JSON error body
-    }
-
-    const code: BibleApiErrorCode =
-      errorBody.code ??
-      (response.status === 404
-        ? 'NOT_FOUND'
-        : response.status === 503
-          ? 'CONFIG_ERROR'
-          : 'UPSTREAM_ERROR');
-
-    throw new ApiError(
-      errorBody.error || 'Failed to fetch Bible verse.',
-      code,
-      response.status
-    );
+    await handleApiErrorResponse(response, 'Failed to fetch Bible verse.');
   }
 
   const data = (await response.json()) as BibleVerse;
   verseCache.set(cacheKey, data);
+  return data;
+}
+
+export async function fetchChapter(
+  bookId: string,
+  chapter: number,
+  language: BibleLanguage = 'es',
+  translationId?: string,
+  signal?: AbortSignal
+): Promise<BibleChapter> {
+  const normalizedBookId = bookId.trim().toUpperCase();
+  const resolvedTranslationId = translationId || getDefaultBibleVersion(language).id;
+  const cacheKey = `${language}:${resolvedTranslationId}:${normalizedBookId}:${chapter}`;
+
+  const cached = chapterCache.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  const params = new URLSearchParams({
+    bookId: normalizedBookId,
+    chapter: String(chapter),
+    language,
+    translationId: resolvedTranslationId,
+  });
+
+  const response = await fetch(`/api/chapter?${params.toString()}`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+
+  if (!response.ok) {
+    await handleApiErrorResponse(response, 'Failed to fetch Bible chapter.');
+  }
+
+  const data = (await response.json()) as BibleChapter;
+  chapterCache.set(cacheKey, data);
   return data;
 }

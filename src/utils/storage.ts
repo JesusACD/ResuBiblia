@@ -4,6 +4,7 @@ export interface SavedVerseItem {
   bookId: string;
   chapter: number;
   verse: number;
+  endVerse?: number;
   language: BibleLanguage;
   translationId: string;
   translationName: string;
@@ -37,8 +38,18 @@ function writeJson(key: string, value: unknown): void {
   }
 }
 
-export function getVerseKey(item: Pick<SavedVerseItem, 'bookId' | 'chapter' | 'verse'>): string {
-  return `${item.bookId}:${item.chapter}:${item.verse}`;
+export function getVerseKey(
+  item: Pick<SavedVerseItem, 'bookId' | 'chapter' | 'verse' | 'endVerse'>
+): string {
+  const rangePart =
+    item.endVerse && item.endVerse > item.verse
+      ? `${item.verse}-${item.endVerse}`
+      : String(item.verse);
+  return `${item.bookId}:${item.chapter}:${rangePart}`;
+}
+
+export function formatVerseRefRange(verse: number, endVerse?: number): string {
+  return endVerse && endVerse > verse ? `${verse}–${endVerse}` : String(verse);
 }
 
 export function loadFavorites(): SavedVerseItem[] {

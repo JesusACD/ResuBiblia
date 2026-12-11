@@ -52,6 +52,7 @@ function App() {
     bookId: string;
     chapter: number;
     verse: number;
+    endVerse?: number;
     translationId: string;
   } | null>(null);
   const abortControllerRef = React.useRef<AbortController | null>(null);
@@ -67,6 +68,7 @@ function App() {
       bookId: loaded.bookId,
       chapter: loaded.chapter,
       verse: loaded.verse,
+      endVerse: loaded.endVerse,
       language: loaded.language,
       translationId: loaded.translationId,
       translationName: loaded.translationName,
@@ -88,6 +90,11 @@ function App() {
     url.searchParams.set('book', loaded.bookId);
     url.searchParams.set('chapter', String(loaded.chapter));
     url.searchParams.set('verse', String(loaded.verse));
+    if (loaded.endVerse && loaded.endVerse > loaded.verse) {
+      url.searchParams.set('endVerse', String(loaded.endVerse));
+    } else {
+      url.searchParams.delete('endVerse');
+    }
     url.searchParams.set('lang', loaded.language);
     url.searchParams.set('version', loaded.translationId);
     window.history.replaceState({}, '', url.toString());
@@ -99,7 +106,8 @@ function App() {
       chapter: number,
       verseNumber: number,
       targetLanguage: BibleLanguage,
-      translationId?: string
+      translationId?: string,
+      endVerse?: number
     ) => {
       abortControllerRef.current?.abort();
       const controller = new AbortController();
@@ -108,6 +116,7 @@ function App() {
       const resolvedVersion =
         resolveBibleVersion(targetLanguage, translationId) ??
         getDefaultBibleVersion(targetLanguage);
+      const normalizedEnd = endVerse && endVerse > verseNumber ? endVerse : undefined;
 
       try {
         setIsLoading(true);
@@ -116,6 +125,7 @@ function App() {
           bookId,
           chapter,
           verse: verseNumber,
+          endVerse: normalizedEnd,
           translationId: resolvedVersion.id,
         };
         const result = await fetchVerse(
@@ -124,6 +134,7 @@ function App() {
           verseNumber,
           targetLanguage,
           resolvedVersion.id,
+          normalizedEnd,
           controller.signal
         );
         if (!controller.signal.aborted) {
@@ -159,12 +170,14 @@ function App() {
     [recordHistory, syncUrlParams]
   );
 
-  // Load verse from shareable URL query params on initial mount (0 AI tokens spent)
+  // Load verse or range from shareable URL query params on initial mount (0 AI tokens)
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const urlBook = params.get('book')?.trim().toUpperCase();
     const urlChapter = Number(params.get('chapter'));
     const urlVerse = Number(params.get('verse'));
+    const urlEndVerseParam = params.get('endVerse');
+    const urlEndVerse = urlEndVerseParam ? Number(urlEndVerseParam) : undefined;
     const urlVersion = params.get('version') ?? undefined;
     const initialLang = getInitialLanguage();
 
@@ -177,7 +190,16 @@ function App() {
       Number.isInteger(urlVerse) &&
       urlVerse >= 1
     ) {
-      void executeFetch(urlBook, urlChapter, urlVerse, initialLang, urlVersion);
+      void executeFetch(
+        urlBook,
+        urlChapter,
+        urlVerse,
+        initialLang,
+        urlVersion,
+        urlEndVerse && Number.isInteger(urlEndVerse) && urlEndVerse > urlVerse
+          ? urlEndVerse
+          : undefined
+      );
     }
 
     return () => {
@@ -191,20 +213,22 @@ function App() {
       data.chapter,
       data.verse,
       data.language,
-      data.translationId
+      data.translationId,
+      data.endVerse
     );
   };
 
   const handleLanguageChange = (nextLanguage: BibleLanguage) => {
     setLanguage(nextLanguage);
     if (lastQueryRef.current) {
-      const { bookId, chapter, verse: verseNumber } = lastQueryRef.current;
+      const { bookId, chapter, verse: verseNumber, endVerse } = lastQueryRef.current;
       void executeFetch(
         bookId,
         chapter,
         verseNumber,
         nextLanguage,
-        getDefaultBibleVersion(nextLanguage).id
+        getDefaultBibleVersion(nextLanguage).id,
+        endVerse
       );
     }
   };
@@ -231,6 +255,7 @@ function App() {
               bookId: target.bookId,
               chapter: target.chapter,
               verse: target.verse,
+              endVerse: target.endVerse,
               language: target.language,
               translationId: target.translationId,
               translationName: target.translationName,
@@ -265,7 +290,8 @@ function App() {
       item.chapter,
       item.verse,
       language,
-      versionForCurrentLang
+      versionForCurrentLang,
+      item.endVerse
     );
   };
 
@@ -322,7 +348,7 @@ function App() {
             </div>
           )}
 
-          {/* Tarjeta de versículo + análisis IA bajo demanda */}
+          {/* Tarjeta de versículo/rango + capítulo completo + análisis IA bajo demanda */}
           {verse && (
             <VerseCard
               verse={verse}

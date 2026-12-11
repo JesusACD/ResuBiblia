@@ -6,7 +6,10 @@ export interface ParsedReference {
   bookId: string;
   chapter: number;
   verse: number;
+  endVerse?: number;
 }
+
+const MAX_VERSE_RANGE = 20;
 
 function normalizeText(value: string): string {
   return value
@@ -124,23 +127,38 @@ export function parseBibleReference(rawInput: string): ParsedReference | null {
   const cleaned = rawInput.trim();
   if (!cleaned) return null;
 
-  // Match "<book> <chapter>:<verse>" or "<book> <chapter> <verse>"
-  const match = cleaned.match(/^(.+?)\s+(\d+)\s*[:.,\s]\s*(\d+)$/);
+  // Match "<book> <chapter>:<verse>" or "<book> <chapter>:<verse>-<endVerse>"
+  const match = cleaned.match(/^(.+?)\s+(\d+)\s*[:.,\s]\s*(\d+)(?:\s*[-–—]\s*(\d+))?$/);
   if (!match) return null;
 
   const bookQuery = normalizeText(match[1]);
   const chapter = Number.parseInt(match[2], 10);
   const verse = Number.parseInt(match[3], 10);
+  const rawEndVerse = match[4] ? Number.parseInt(match[4], 10) : undefined;
 
-  if (!bookQuery || !Number.isInteger(chapter) || chapter < 1 || !Number.isInteger(verse) || verse < 1) {
+  if (
+    !bookQuery ||
+    !Number.isInteger(chapter) ||
+    chapter < 1 ||
+    !Number.isInteger(verse) ||
+    verse < 1
+  ) {
     return null;
   }
 
-  // 1. Exact match
+  if (rawEndVerse !== undefined) {
+    if (
+      !Number.isInteger(rawEndVerse) ||
+      rawEndVerse < verse ||
+      rawEndVerse - verse + 1 > MAX_VERSE_RANGE
+    ) {
+      return null;
+    }
+  }
+
   const exact = bookLookup.find((entry) => entry.normalized === bookQuery);
   const matchedBookId =
     exact?.bookId ??
-    // 2. Prefix match (minimum 3 characters to avoid ambiguous hits)
     (bookQuery.length >= 3
       ? bookLookup.find((entry) => entry.normalized.startsWith(bookQuery))?.bookId
       : undefined);
@@ -156,5 +174,6 @@ export function parseBibleReference(rawInput: string): ParsedReference | null {
     bookId: matchedBookId,
     chapter,
     verse,
+    endVerse: rawEndVerse && rawEndVerse > verse ? rawEndVerse : undefined,
   };
 }

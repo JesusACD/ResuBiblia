@@ -3,6 +3,7 @@ import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import {
   fetchAnalysisFromGroq,
+  fetchChapterFromApi,
   fetchVerseFromApi,
   isValidLanguage,
 } from './server/bibleHandlers';
@@ -49,10 +50,41 @@ function apiDevMiddleware(env: Record<string, string>): Plugin {
           return;
         }
 
+        const endVerseParam = parsedUrl.searchParams.get('endVerse');
         const result = await fetchVerseFromApi({
           bookId: parsedUrl.searchParams.get('bookId') ?? '',
           chapter: Number(parsedUrl.searchParams.get('chapter')),
           verse: Number(parsedUrl.searchParams.get('verse')),
+          endVerse: endVerseParam ? Number(endVerseParam) : undefined,
+          language: languageParam,
+          translationId: parsedUrl.searchParams.get('translationId') ?? undefined,
+        });
+
+        sendJson(
+          res,
+          result.status,
+          result.status === 200
+            ? result.data
+            : { error: result.error, code: result.code }
+        );
+        return;
+      }
+
+      if (parsedUrl.pathname === '/api/chapter') {
+        if (req.method !== 'GET') {
+          sendJson(res, 405, { error: 'Method not allowed' });
+          return;
+        }
+
+        const languageParam = parsedUrl.searchParams.get('language') ?? 'es';
+        if (!isValidLanguage(languageParam)) {
+          sendJson(res, 400, { error: 'Unsupported language', code: 'BAD_REQUEST' });
+          return;
+        }
+
+        const result = await fetchChapterFromApi({
+          bookId: parsedUrl.searchParams.get('bookId') ?? '',
+          chapter: Number(parsedUrl.searchParams.get('chapter')),
           language: languageParam,
           translationId: parsedUrl.searchParams.get('translationId') ?? undefined,
         });
@@ -92,6 +124,7 @@ function apiDevMiddleware(env: Record<string, string>): Plugin {
           book: typeof body.book === 'string' ? body.book : undefined,
           chapter: Number(body.chapter),
           verse: Number(body.verse),
+          endVerse: body.endVerse !== undefined ? Number(body.endVerse) : undefined,
           text: String(body.text ?? ''),
           language: body.language,
           apiKey: env.GROQ_API_KEY || env.VITE_GROQ_API_KEY,

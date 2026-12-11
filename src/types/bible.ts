@@ -12,13 +12,31 @@ export interface BibleVersion {
   shortName: string;
 }
 
+export interface VerseEntry {
+  number: number;
+  text: string;
+}
+
 export interface BibleVerse {
   bookId: string;
   book: string;
   chapter: number;
   verse: number;
+  endVerse?: number;
   totalVerses: number;
   text: string;
+  verses?: VerseEntry[];
+  language: BibleLanguage;
+  translationId: string;
+  translationName: string;
+}
+
+export interface BibleChapter {
+  bookId: string;
+  book: string;
+  chapter: number;
+  totalVerses: number;
+  verses: VerseEntry[];
   language: BibleLanguage;
   translationId: string;
   translationName: string;
@@ -37,6 +55,7 @@ export interface SearchFormData {
   bookId: string;
   chapter: number;
   verse: number;
+  endVerse?: number;
   language: BibleLanguage;
   translationId: string;
 }

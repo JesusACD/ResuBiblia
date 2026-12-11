@@ -3,7 +3,7 @@ import { Bookmark, Clock, Trash2 } from 'lucide-react';
 import { BibleLanguage } from '../types/bible';
 import { getBookName } from '../data/bookTranslations';
 import { translations } from '../data/translations';
-import { getVerseKey, SavedVerseItem } from '../utils/storage';
+import { formatVerseRefRange, getVerseKey, SavedVerseItem } from '../utils/storage';
 
 interface SavedVersesPanelProps {
   language: BibleLanguage;
@@ -92,7 +92,7 @@ export function SavedVersesPanel({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {items.map((item) => {
-            const refLabel = `${getBookName(item.bookId, language)} ${item.chapter}:${item.verse}`;
+            const refLabel = `${getBookName(item.bookId, language)} ${item.chapter}:${formatVerseRefRange(item.verse, item.endVerse)}`;
             return (
               <div
                 key={`${activeTab}-${getVerseKey(item)}-${item.translationId}`}

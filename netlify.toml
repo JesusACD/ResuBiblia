@@ -9,6 +9,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/chapter"
+  to = "/.netlify/functions/chapter"
+  status = 200
+
+[[redirects]]
   from = "/api/analyze"
   to = "/.netlify/functions/analyze"
   status = 200

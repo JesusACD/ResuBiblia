@@ -19,6 +19,8 @@ export default async function handler(request: Request): Promise<Response> {
   const bookId = url.searchParams.get('bookId') ?? '';
   const chapter = Number(url.searchParams.get('chapter'));
   const verse = Number(url.searchParams.get('verse'));
+  const endVerseParam = url.searchParams.get('endVerse');
+  const endVerse = endVerseParam ? Number(endVerseParam) : undefined;
   const languageParam = url.searchParams.get('language') ?? 'es';
   const translationId = url.searchParams.get('translationId') ?? undefined;
 
@@ -30,6 +32,7 @@ export default async function handler(request: Request): Promise<Response> {
     bookId,
     chapter,
     verse,
+    endVerse,
     language: languageParam,
     translationId,
   });
