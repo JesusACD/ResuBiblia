@@ -11,7 +11,7 @@
 
 _Un códice bíblico digital inmersivo para leer, escuchar, visualizar y comprender las Escrituras con claridad en múltiples idiomas._
 
-[🌐 Ver Demo](https://warm-piroshki-8a584b.netlify.app/) • [📝 Reportar Bug](https://github.com/JesusACD/ResuBiblia/issues) • [✨ Solicitar Función](https://github.com/JesusACD/ResuBiblia/issues)
+[🌐 Ver Demo en vivo](https://resubiblia.netlify.app/) • [📝 Reportar Bug](https://github.com/JesusACD/ResuBiblia/issues) • [✨ Solicitar Función](https://github.com/JesusACD/ResuBiblia/issues)
 
 </div>
 
@@ -23,12 +23,14 @@ _Un códice bíblico digital inmersivo para leer, escuchar, visualizar y compren
 - **Libro abierto a dos páginas:** encuadernación en cuero cosido con filete dorado, sombra realista del pliegue central (lomo), cinta marcapáginas carmesí interactiva y letra capital iluminada en versículos individuales.
 - **Tipografía editorial clásica:** combinación de `Cinzel` para encabezados y capitulares con `EB Garamond` para una lectura pausada y legible.
 - **Dos atmósferas de lectura:** modo **Pergamino de día** (papel cálido y tinta sepia/carmesí) y **Noche a la luz de vela** (pergamino oscuro con acentos dorados), persistente en `localStorage`.
-- **Controles de comodidad:** ajuste de tamaño de letra (`A- / A+`) y navegación directa hoja a hoja (`Anterior` / `Siguiente`).
+- **Controles de comodidad y paso de hoja físico:** ajuste de tamaño de letra (`A- / A+`), animación 3D de doble cara al pasar hoja sobre el lomo central, atajos de teclado (`←` / `→`) y gestos táctiles para deslizar en móvil.
+- **PWA instalable y lectura sin conexión:** instalable en móvil o escritorio como aplicación independiente (`manifest.webmanifest` + `sw.js`), con caché offline persistente para seguir leyendo versículos, capítulos, favoritos, notas y resúmenes guardados sin internet.
 
 ### 🔍 Lectura, Búsqueda, Voz y Estudio Personal
 - **Búsqueda rápida por cita y rangos:** reconoce referencias naturales en 5 idiomas como `Juan 3:16`, `Salmos 23:1-4` o `Rom 8:28` (rangos de hasta 20 versículos).
 - **Búsqueda por voz universal (Groq Whisper):** pulsa el icono de micrófono en cualquier buscador y di una cita natural (*"Juan capítulo tres versículo dieciséis"*, *"Salmos veintitrés del uno al cuatro"*) o un tema (*"tengo ansiedad"*, *"perdón"*). Funciona en Brave, Chrome, Firefox, Edge y Safari mediante `MediaRecorder` + `/api/transcribe` (`whisper-large-v3-turbo`), con medidor de volumen en vivo y detección automática de silencio.
 - **Búsqueda por tema o situación de vida (sin saber la cita):** 12 temas curados con 48 pasajes en 5 idiomas (*Ansiedad y paz*, *Miedo y protección*, *Perdón y culpa*, *Fortaleza*, *Sabiduría*, *Esperanza*, *Amor y familia*, entre otros) con 0 consumo de tokens.
+- **Planes de lectura guiados con marcapáginas:** 4 rutas cortas (*Salmos de paz en 7 días*, *Evangelio de Juan en 21 días*, *Sabiduría diaria en 7 días* y *Sermón del Monte y Esperanza en 10 días*) con marcapáginas persistente que recuerda tu capítulo actual y avanza automáticamente al marcar cada día leído.
 - **Subrayado con tintas clásicas y Notas al margen:** marca versículos con 4 tintas de manuscrito (*Oro antiguo*, *Carmesí*, *Oliva*, *Zafiro*), escribe notas personales al margen visibles también al recorrer el capítulo completo y guarda/restaura respaldos en formato `.json` desde la pestaña **Notas** de la Biblioteca.
 - **Lectura de capítulo completo sincronizada:** pestaña integrada con scroll compacto y controles fijos (`sticky`), sincronizando el versículo seleccionado o en reproducción continua con la **Guía de esa Era**.
 - **Comparación paralela de versiones:** contrasta el mismo pasaje entre distintas traducciones del mismo idioma o entre idiomas diferentes (con soporte RTL automático para árabe).
@@ -47,10 +49,11 @@ _Un códice bíblico digital inmersivo para leer, escuchar, visualizar y compren
 - **Director de arte + generador gratuito:** Groq redacta una escena históricamente respetuosa y Cloudflare Workers AI (`FLUX.1-schnell`, capa gratuita diaria) —o Pollinations como alternativa— genera la imagen. **Nunca se ejecuta automáticamente**; solo al pulsar el botón.
 
 ### 🧠 Guía de esa Era con IA (Bajo Demanda y 0 Consumo Automático)
+- **Ficha de Personajes, Lugares y Pasajes relacionados:** muestra en una tarjeta editorial quién habla, a quién, en qué época y lugar ocurre el pasaje, junto con 2 o 3 citas relacionadas clicables para conectar historias dentro del códice.
 - **Dos niveles de explicación con caché independiente:**
   - **Fácil de entender (por defecto):** explica el pasaje con palabras cotidianas y claras para cualquier persona, sin tecnicismos.
   - **Estudio profundo:** profundiza en contexto histórico, trasfondo cultural y aplicación práctica.
-- **Ahorro de tokens:** genera análisis únicamente bajo demanda y guarda resultados en `localStorage` para reutilizarlos al instante sin gastar cuota adicional.
+- **Ahorro de tokens:** genera análisis únicamente bajo demanda y guarda resultados en `localStorage` para reutilizarlos al instante sin gastar cuota adicional (con botón discreto para actualizar un estudio cuando lo desees).
 
 ### 🌍 Soporte Multilingüe Completo
 - Interfaz, los 66 libros bíblicos (códigos USFM estándar) y análisis disponibles en **Español, Inglés, Portugués, Árabe (`dir="rtl"`) y Chino**.
@@ -144,7 +147,8 @@ Todas las llamadas a APIs externas y claves privadas pasan por el servidor (midd
   - [Groq API](https://groq.com/) — Estudio bíblico estructurado, dirección de escenas y transcripción de voz (`whisper-large-v3-turbo`)
   - [Cloudflare Workers AI (`FLUX.1-schnell`)](https://developers.cloudflare.com/workers-ai/) — Generación de láminas bíblicas
   - `@andresaya/edge-tts` — Síntesis de voz neural HD
-- **Pruebas:** Vitest (14 suites, 61 pruebas unitarias)
+- **PWA & Offline:** Web App Manifest (`public/manifest.webmanifest`), Service Worker (`public/sw.js`) y caché local persistente
+- **Pruebas:** Vitest (17 suites, 67 pruebas unitarias)
 
 ---
 
