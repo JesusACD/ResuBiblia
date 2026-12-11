@@ -10,6 +10,8 @@ import {
   Copy,
   Database,
   Globe2,
+  GraduationCap,
+  HeartHandshake,
   Image as ImageIcon,
   Landmark,
   Lightbulb,
@@ -23,8 +25,19 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { BibleChapter, BibleLanguage, BibleVerse, VerseAnalysis } from '../types/bible';
-import { getCachedVerseAnalysis, getVerseAnalysis } from '../services/groqApi';
+import {
+  AnalysisMode,
+  BibleChapter,
+  BibleLanguage,
+  BibleVerse,
+  VerseAnalysis,
+} from '../types/bible';
+import {
+  getCachedVerseAnalysis,
+  getVerseAnalysis,
+  loadAnalysisMode,
+  saveAnalysisMode,
+} from '../services/groqApi';
 import { ApiError, fetchChapter, fetchVerse } from '../services/bibleApi';
 import { getBookName } from '../data/bookTranslations';
 import {
@@ -195,6 +208,9 @@ export function VerseCard({
   isVerseLoading = false,
 }: VerseCardProps) {
   const [analysis, setAnalysis] = React.useState<VerseAnalysis | null>(null);
+  const [analysisMode, setAnalysisMode] = React.useState<AnalysisMode>(() =>
+    loadAnalysisMode()
+  );
   const [fromCache, setFromCache] = React.useState(false);
   const [analysisError, setAnalysisError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
@@ -281,7 +297,13 @@ export function VerseCard({
     }
   }, [compareTranslationId, language, verse.translationId]);
 
-  // On verse/range/language change: stop audio, abort pending AI requests, and ONLY restore local cache (0 tokens)
+  const handleSelectAnalysisMode = (nextMode: AnalysisMode) => {
+    if (nextMode === analysisMode) return;
+    setAnalysisMode(nextMode);
+    saveAnalysisMode(nextMode);
+  };
+
+  // On verse/range/language/mode change: stop audio, abort pending AI requests, and ONLY restore local cache (0 tokens)
   const stopSpeech = speech.stop;
   React.useEffect(() => {
     stopSpeech();
@@ -298,7 +320,8 @@ export function VerseCard({
       verse.chapter,
       verse.verse,
       language,
-      verse.endVerse
+      verse.endVerse,
+      analysisMode
     );
     setAnalysis(cached);
     setFromCache(Boolean(cached));
@@ -306,7 +329,15 @@ export function VerseCard({
     return () => {
       abortRef.current?.abort();
     };
-  }, [verse.bookId, verse.chapter, verse.verse, verse.endVerse, language, stopSpeech]);
+  }, [
+    verse.bookId,
+    verse.chapter,
+    verse.verse,
+    verse.endVerse,
+    language,
+    analysisMode,
+    stopSpeech,
+  ]);
 
   // Fetch parallel comparison version whenever comparison is active or passage/version changes
   React.useEffect(() => {
@@ -514,6 +545,7 @@ export function VerseCard({
         verse.text,
         language,
         verse.endVerse,
+        analysisMode,
         controller.signal
       );
       if (!controller.signal.aborted) {
@@ -1153,6 +1185,39 @@ export function VerseCard({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {/* Selector de nivel de lectura */}
+                <div
+                  role="group"
+                  aria-label={t.analysisModeLabel}
+                  className="inline-flex items-center rounded-lg bg-slate-100 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 p-0.5"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSelectAnalysisMode('simple')}
+                    aria-pressed={analysisMode === 'simple'}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                      analysisMode === 'simple'
+                        ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 shadow-sm'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    <HeartHandshake className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.analysisModeSimple}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectAnalysisMode('deep')}
+                    aria-pressed={analysisMode === 'deep'}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                      analysisMode === 'deep'
+                        ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 shadow-sm'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t.analysisModeDeep}</span>
+                  </button>
+                </div>
                 {speech.isSupported && (
                   <>
                     <button
@@ -1352,27 +1417,70 @@ export function VerseCard({
           </div>
         ) : (
           /* Estado inicial bajo demanda: 0 tokens gastados hasta pulsar el botón */
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-xl bg-gradient-to-r from-indigo-50/80 via-slate-50 to-purple-50/70 dark:from-indigo-950/35 dark:via-slate-900/60 dark:to-purple-950/30 border border-indigo-200/70 dark:border-indigo-800/50">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
-                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                  {t.aiStudyTitle}
-                </h3>
+          <div className="space-y-4 p-5 rounded-xl bg-gradient-to-r from-indigo-50/80 via-slate-50 to-purple-50/70 dark:from-indigo-950/35 dark:via-slate-900/60 dark:to-purple-950/30 border border-indigo-200/70 dark:border-indigo-800/50">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                    {t.aiStudyTitle}
+                  </h3>
+                </div>
+                <p className="text-sm text-slate-600 dark:text-slate-300 max-w-xl">
+                  {analysisMode === 'simple'
+                    ? t.analysisModeSimpleDesc
+                    : t.analysisModeDeepDesc}
+                </p>
               </div>
-              <p className="text-sm text-slate-600 dark:text-slate-300 max-w-xl">
-                {t.aiStudyDescription}
-              </p>
+
+              <button
+                type="button"
+                onClick={handleGenerateAnalysis}
+                className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 shadow-sm shadow-indigo-500/20 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-offset-slate-800 transition-all"
+              >
+                <Sparkles className="w-4 h-4" aria-hidden="true" />
+                <span>{t.generateAnalysis}</span>
+              </button>
             </div>
 
-            <button
-              type="button"
-              onClick={handleGenerateAnalysis}
-              className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 shadow-sm shadow-indigo-500/20 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-offset-slate-800 transition-all"
-            >
-              <Sparkles className="w-4 h-4" aria-hidden="true" />
-              <span>{t.generateAnalysis}</span>
-            </button>
+            {/* Selector de nivel de explicación */}
+            <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-indigo-200/50 dark:border-indigo-800/40">
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                {t.analysisModeLabel}:
+              </span>
+              <div
+                role="group"
+                aria-label={t.analysisModeLabel}
+                className="inline-flex items-center rounded-lg bg-white/90 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700 p-0.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleSelectAnalysisMode('simple')}
+                  aria-pressed={analysisMode === 'simple'}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-colors ${
+                    analysisMode === 'simple'
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <HeartHandshake className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.analysisModeSimple}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectAnalysisMode('deep')}
+                  aria-pressed={analysisMode === 'deep'}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-colors ${
+                    analysisMode === 'deep'
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.analysisModeDeep}</span>
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </div>

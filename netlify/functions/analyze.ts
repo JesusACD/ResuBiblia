@@ -1,4 +1,8 @@
-import { fetchAnalysisFromGroq, isValidLanguage } from '../../server/bibleHandlers';
+import {
+  fetchAnalysisFromGroq,
+  isValidAnalysisMode,
+  isValidLanguage,
+} from '../../server/bibleHandlers';
 
 function jsonResponse(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {
@@ -24,6 +28,12 @@ export default async function handler(request: Request): Promise<Response> {
     return jsonResponse({ error: 'Unsupported language', code: 'BAD_REQUEST' }, 400);
   }
 
+  const rawMode = body.mode;
+  const mode = rawMode === undefined ? 'simple' : rawMode;
+  if (!isValidAnalysisMode(mode)) {
+    return jsonResponse({ error: 'Unsupported analysis mode', code: 'BAD_REQUEST' }, 400);
+  }
+
   const result = await fetchAnalysisFromGroq({
     bookId: String(body.bookId ?? ''),
     book: typeof body.book === 'string' ? body.book : undefined,
@@ -32,6 +42,7 @@ export default async function handler(request: Request): Promise<Response> {
     endVerse: body.endVerse !== undefined ? Number(body.endVerse) : undefined,
     text: String(body.text ?? ''),
     language,
+    mode,
     apiKey: process.env.GROQ_API_KEY || process.env.VITE_GROQ_API_KEY,
     model: process.env.GROQ_MODEL,
   });

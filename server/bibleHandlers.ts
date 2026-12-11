@@ -2,6 +2,7 @@ import { bibleBooksById } from '../src/data/books';
 import { getBookName } from '../src/data/bookTranslations';
 import { resolveBibleVersion } from '../src/data/bibleVersions';
 import type {
+  AnalysisMode,
   BibleChapter,
   BibleLanguage,
   BibleVerse,
@@ -25,9 +26,14 @@ export interface HandlerResult<T> {
 }
 
 const VALID_LANGUAGES = new Set<BibleLanguage>(['en', 'es', 'pt', 'ar', 'zh']);
+const VALID_ANALYSIS_MODES = new Set<AnalysisMode>(['simple', 'deep']);
 
 export function isValidLanguage(value: unknown): value is BibleLanguage {
   return typeof value === 'string' && VALID_LANGUAGES.has(value as BibleLanguage);
+}
+
+export function isValidAnalysisMode(value: unknown): value is AnalysisMode {
+  return typeof value === 'string' && VALID_ANALYSIS_MODES.has(value as AnalysisMode);
 }
 
 interface HelloAoVerseEntry {
@@ -177,7 +183,27 @@ const languageNames: Record<BibleLanguage, string> = {
   zh: 'Simplified Chinese',
 };
 
-function buildSystemPrompt(language: BibleLanguage): string {
+function buildSystemPrompt(language: BibleLanguage, mode: AnalysisMode): string {
+  if (mode === 'simple') {
+    return [
+      `You are a kind, warm Bible teacher explaining Scripture to everyday people—including someone who has never studied theology or finished school. Respond ONLY in ${languageNames[language]}.`,
+      'Writing rules (CRITICAL):',
+      '- Use very simple, everyday words that anyone can understand on the first read.',
+      '- Write short, clear sentences. Avoid academic, theological, or technical terms (like gnosticism, exegesis, soteriology, polytheism, eschatology, hermeneutics).',
+      '- Whenever you mention an ancient custom, group, or Bible word, explain it right away in plain everyday language with relatable examples.',
+      '- Keep the tone warm, respectful, clear, and encouraging.',
+      'Return a valid JSON object matching this exact schema without extra keys or markdown:',
+      '{',
+      '  "summary": "A very clear, plain-language summary of what the passage means in 1 to 2 short sentences.",',
+      '  "explanation": {',
+      '    "historical": "Simple story of when this happened, who was speaking, and what was going on, told in plain everyday words.",',
+      '    "cultural": "Simple explanation of how people lived and thought back then so the passage makes sense today, without complex jargon.",',
+      '    "practical": "Clear, down-to-earth advice on how an ordinary person can live this out today with family, work, worries, and neighbors."',
+      '  }',
+      '}',
+    ].join('\n');
+  }
+
   return [
     `You are an expert in theology and biblical studies. Respond ONLY in ${languageNames[language]}.`,
     'Return a valid JSON object matching this exact schema without extra keys or markdown:',
@@ -451,6 +477,7 @@ export interface AnalyzeVerseParams {
   endVerse?: number;
   text: string;
   language: BibleLanguage;
+  mode?: AnalysisMode;
   apiKey?: string;
   model?: string;
   fetchFn?: typeof fetch;
@@ -464,6 +491,7 @@ export async function fetchAnalysisFromGroq({
   endVerse,
   text,
   language,
+  mode = 'simple',
   apiKey,
   model,
   fetchFn = fetch,
@@ -478,6 +506,7 @@ export async function fetchAnalysisFromGroq({
 
   if (
     !isValidLanguage(language) ||
+    !isValidAnalysisMode(mode) ||
     !text.trim() ||
     !Number.isInteger(chapter) ||
     chapter < 1 ||
@@ -508,7 +537,7 @@ export async function fetchAnalysisFromGroq({
       body: JSON.stringify({
         model: model?.trim() || DEFAULT_GROQ_MODEL,
         messages: [
-          { role: 'system', content: buildSystemPrompt(language) },
+          { role: 'system', content: buildSystemPrompt(language, mode) },
           { role: 'user', content: userPrompt },
         ],
         response_format: { type: 'json_object' },

@@ -5,6 +5,7 @@ import {
   fetchAnalysisFromGroq,
   fetchChapterFromApi,
   fetchVerseFromApi,
+  isValidAnalysisMode,
   isValidLanguage,
 } from './server/bibleHandlers';
 import { synthesizeSpeech } from './server/ttsHandler';
@@ -158,6 +159,13 @@ function apiDevMiddleware(env: Record<string, string>): Plugin {
           return;
         }
 
+        const rawMode = body.mode;
+        const mode = rawMode === undefined ? 'simple' : rawMode;
+        if (!isValidAnalysisMode(mode)) {
+          sendJson(res, 400, { error: 'Unsupported analysis mode', code: 'BAD_REQUEST' });
+          return;
+        }
+
         const result = await fetchAnalysisFromGroq({
           bookId: String(body.bookId ?? ''),
           book: typeof body.book === 'string' ? body.book : undefined,
@@ -166,6 +174,7 @@ function apiDevMiddleware(env: Record<string, string>): Plugin {
           endVerse: body.endVerse !== undefined ? Number(body.endVerse) : undefined,
           text: String(body.text ?? ''),
           language: body.language,
+          mode,
           apiKey: env.GROQ_API_KEY || env.VITE_GROQ_API_KEY,
           model: env.GROQ_MODEL,
         });

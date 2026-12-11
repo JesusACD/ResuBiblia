@@ -1,4 +1,5 @@
 export type BibleLanguage = 'en' | 'es' | 'pt' | 'ar' | 'zh';
+export type AnalysisMode = 'simple' | 'deep';
 
 export interface BibleBook {
   id: string;

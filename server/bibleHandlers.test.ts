@@ -305,6 +305,65 @@ describe('fetchAnalysisFromGroq', () => {
     expect(parsedBody.response_format).toEqual({ type: 'json_object' });
   });
 
+  it('uses plain everyday prompt for simple mode and rejects invalid modes', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  summary: 'Dios te ama mucho.',
+                  explanation: {
+                    historical: 'Jesús hablaba de noche con un líder.',
+                    cultural: 'En esa época la gente esperaba un salvador.',
+                    practical: 'Confía en Dios cada día.',
+                  },
+                }),
+              },
+            },
+          ],
+        }),
+        { status: 200 }
+      )
+    );
+
+    const result = await fetchAnalysisFromGroq({
+      bookId: 'JHN',
+      book: 'Juan',
+      chapter: 3,
+      verse: 16,
+      text: 'Porque de tal manera amó Dios al mundo...',
+      language: 'es',
+      mode: 'simple',
+      apiKey: 'test-groq-key',
+      fetchFn: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(result.status).toBe(200);
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const parsedBody = JSON.parse(String(options.body)) as {
+      messages: Array<{ role: string; content: string }>;
+    };
+    expect(parsedBody.messages[0].content).toContain('everyday words');
+    expect(parsedBody.messages[0].content).toContain('Avoid academic, theological, or technical terms');
+
+    const badMode = await fetchAnalysisFromGroq({
+      bookId: 'JHN',
+      book: 'Juan',
+      chapter: 3,
+      verse: 16,
+      text: 'Test',
+      language: 'es',
+      mode: 'invalid' as 'simple',
+      apiKey: 'test-groq-key',
+      fetchFn: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(badMode.status).toBe(400);
+    expect(badMode.code).toBe('BAD_REQUEST');
+  });
+
   it('maps 401/403 from Groq to CONFIG_ERROR', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('', { status: 401 }));
 

@@ -79,6 +79,11 @@ export interface Translations {
   readingVerseLabel: string;
   aiStudyTitle: string;
   aiStudyDescription: string;
+  analysisModeLabel: string;
+  analysisModeSimple: string;
+  analysisModeSimpleDesc: string;
+  analysisModeDeep: string;
+  analysisModeDeepDesc: string;
   generateAnalysis: string;
   cachedBadge: string;
   summary: string;
@@ -173,6 +178,13 @@ export const translations: Record<BibleLanguage, Translations> = {
     aiStudyTitle: 'AI Study & Summary',
     aiStudyDescription:
       'Generate a concise summary, historical context, cultural background, and practical applications on demand.',
+    analysisModeLabel: 'Explanation style',
+    analysisModeSimple: 'Easy to understand',
+    analysisModeSimpleDesc:
+      'Plain, everyday words and short sentences that anyone can understand—no technical or academic jargon.',
+    analysisModeDeep: 'Deep study',
+    analysisModeDeepDesc:
+      'Detailed historical, cultural, and theological study with deeper biblical context.',
     generateAnalysis: 'Generate AI summary',
     cachedBadge: 'Saved locally',
     summary: 'Summary',
@@ -265,6 +277,13 @@ export const translations: Record<BibleLanguage, Translations> = {
     aiStudyTitle: 'Resumen y Estudio con IA',
     aiStudyDescription:
       'Genera bajo demanda un resumen conciso, contexto histórico, aspectos culturales y aplicaciones prácticas sin gastar tokens automáticamente.',
+    analysisModeLabel: 'Nivel de explicación',
+    analysisModeSimple: 'Fácil de entender',
+    analysisModeSimpleDesc:
+      'Explicado con palabras sencillas y cotidianas que cualquier persona puede entender, sin términos difíciles ni académicos.',
+    analysisModeDeep: 'Estudio profundo',
+    analysisModeDeepDesc:
+      'Análisis histórico, cultural y teológico más detallado para profundizar en el pasaje.',
     generateAnalysis: 'Generar resumen con IA',
     cachedBadge: 'Guardado en caché',
     summary: 'Resumen',
@@ -357,6 +376,13 @@ export const translations: Record<BibleLanguage, Translations> = {
     aiStudyTitle: 'Resumo e Estudo com IA',
     aiStudyDescription:
       'Gere sob demanda um resumo conciso, contexto histórico, aspectos culturais e aplicações práticas sem gastar tokens automaticamente.',
+    analysisModeLabel: 'Nível da explicação',
+    analysisModeSimple: 'Fácil de entender',
+    analysisModeSimpleDesc:
+      'Explicado com palavras simples do dia a dia que qualquer pessoa entende, sem termos difíceis ou acadêmicos.',
+    analysisModeDeep: 'Estudo profundo',
+    analysisModeDeepDesc:
+      'Análise histórica, cultural e teológica mais detalhada para aprofundar na passagem.',
     generateAnalysis: 'Gerar resumo com IA',
     cachedBadge: 'Salvo em cache',
     summary: 'Resumo',
@@ -449,6 +475,13 @@ export const translations: Record<BibleLanguage, Translations> = {
     aiStudyTitle: 'ملخص ودراسة بالذكاء الاصطناعي',
     aiStudyDescription:
       'أنشئ عند الطلب ملخصًا موجزًا وسياقًا تاريخيًا وجوانب ثقافية وتطبيقات عملية دون استهلاك تلقائي للرصيد.',
+    analysisModeLabel: 'أسلوب الشرح',
+    analysisModeSimple: 'سهل الفهم',
+    analysisModeSimpleDesc:
+      'شرح بكلمات يومية بسيطة وجمل قصيرة يفهمها الجميع دون مصطلحات معقدة أو أكاديمية.',
+    analysisModeDeep: 'دراسة معمقة',
+    analysisModeDeepDesc:
+      'تحليل تاريخي وثقافي ولاهوتي مفصل لفهم أعمق للمقطع الكتابي.',
     generateAnalysis: 'إنشاء ملخص بالذكاء الاصطناعي',
     cachedBadge: 'محفوظ محليًا',
     summary: 'ملخص',
@@ -541,6 +574,13 @@ export const translations: Record<BibleLanguage, Translations> = {
     aiStudyTitle: 'AI 经文摘要与研读',
     aiStudyDescription:
       '按需生成简明摘要、历史背景、文化层面和实际应用，不会自动消耗 Token。',
+    analysisModeLabel: '讲解风格',
+    analysisModeSimple: '通俗易懂',
+    analysisModeSimpleDesc:
+      '用日常大白话和简短句子讲解，人人都能轻松看懂，不使用晦涩的学术术语。',
+    analysisModeDeep: '深入研经',
+    analysisModeDeepDesc:
+      '提供更详尽的历史、文化与神学背景分析，适合深入研读经文。',
     generateAnalysis: '生成 AI 摘要',
     cachedBadge: '本地缓存',
     summary: '摘要',
